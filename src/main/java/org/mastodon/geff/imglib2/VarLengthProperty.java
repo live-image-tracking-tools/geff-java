@@ -9,8 +9,6 @@ import net.imglib2.type.BooleanType;
 import net.imglib2.type.numeric.integer.UnsignedLongType;
 import net.imglib2.util.IntervalIndexer;
 
-import java.util.Random;
-
 class VarLengthProperty<T> implements GeffProperty<T> {
 
     private final String identifier;
