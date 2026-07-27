@@ -59,4 +59,9 @@ class ConvertedProperty<S, T> implements GeffProperty<T> {
     public void set(GeffProperty<T> property) {
         throw new UnsupportedOperationException("ConvertedProperty is read-only");
     }
+
+    @Override
+    public String toString() {
+        return GeffProperty.toString(this);
+    }
 }
