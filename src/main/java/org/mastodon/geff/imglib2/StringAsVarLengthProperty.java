@@ -9,6 +9,7 @@ import net.imglib2.type.numeric.integer.UnsignedByteType;
 
 import java.nio.charset.StandardCharsets;
 
+// TODO: remove?
 class StringAsVarLengthProperty implements GeffProperty<UnsignedByteType> {
 
     private final GeffProperty<String> parent;
