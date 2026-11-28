@@ -165,12 +165,13 @@ public class MeshMetadata
 			return false;
 		final MeshMetadata that = ( MeshMetadata ) o;
 		return Objects.equals( vertices, that.vertices ) && Objects.equals( triangles, that.triangles )
-				&& Objects.equals( vertexNormals, that.vertexNormals ) && Objects.equals( triangleNormals, that.triangleNormals );
+				&& Objects.equals( vertexNormals, that.vertexNormals ) && Objects.equals( triangleNormals, that.triangleNormals )
+				&& Objects.equals( vertexAxes, that.vertexAxes );
 	}
 
 	@Override
 	public int hashCode()
 	{
-		return Objects.hash( vertices, triangles, vertexNormals, triangleNormals );
+		return Objects.hash( vertices, triangles, vertexNormals, triangleNormals, vertexAxes );
 	}
 }
