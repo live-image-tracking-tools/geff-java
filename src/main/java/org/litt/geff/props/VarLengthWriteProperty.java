@@ -62,14 +62,15 @@ public class VarLengthWriteProperty< T extends Type< T > > extends VarLengthProp
 		valuesAccess.setPositionAndGet( 0 ).set( offset );
 		/*
 		 * The shape values are stored in numpy order (slowest axis first), as
-		 * mandated by the geff spec: the imglib2 dimension i is the slowest of
-		 * the entry, and goes to values column i+1. This coincides with
-		 * imglib2 order only for 1-dimensional entries.
+		 * mandated by the geff spec: values column i+1 is the size of numpy
+		 * axis i. The imglib2 dimensions of the entry RAI are the numpy ones
+		 * reversed (imglib2 dimension 0 is the fastest-varying one), so the
+		 * RAI dimension i goes to values column n-i.
 		 */
 		final Dimensions dims = property.dimensions();
 		final int n = numDimensions();
 		for ( int i = 0; i < n; i++ )
-			valuesAccess.setPositionAndGet( i + 1 ).set( dims.dimension( i ) );
+			valuesAccess.setPositionAndGet( n - i ).set( dims.dimension( i ) );
 
 		updateDataOffset( true );
 
