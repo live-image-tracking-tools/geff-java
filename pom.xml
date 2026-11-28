@@ -25,6 +25,9 @@
 
 		<scijava.jvm.version>21</scijava.jvm.version>
 
+		<!-- So that we can work around https://github.com/saalfeldlab/n5-zarr/issues/102. -->
+		<n5-zarr.version>2.0.2</n5-zarr.version>
+
 		<!-- Path to the native Blosc library used by the n5-blosc tests,
 		as required by JNA. The default is the Homebrew location on macOS.
 		It can be overridden on the command line with
