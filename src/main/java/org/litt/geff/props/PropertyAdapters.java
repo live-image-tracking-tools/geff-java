@@ -434,9 +434,12 @@ public class PropertyAdapters {
     }
 
     // var-length nD array. The data supplier returns the flat array of one
-    // element's entry (e.g. X,Y interleaved points of a polygon), the dims
-    // supplier returns that entry's shape (imglib2 order, last dimension
-    // fastest). The rank is fixed for all elements; only the sizes vary.
+    // element's entry (e.g. X,Y interleaved points of a polygon), and the
+    // dims supplier returns that entry's shape in numpy order (slowest axis
+    // first, C order — the same order as the geff "values" rows), e.g.
+    // {n_points, 2} for a polygon. Internally the dims array is stored in
+    // imglib2 order (fastest axis first), so it is reversed upon copy. The
+    // rank is fixed for all elements; only the sizes vary.
     static <O, T, P> PropertyAdapter<O, T> varLengthArray(
             final String identifier,
             final Supplier<T> typeSupplier,
@@ -488,7 +491,11 @@ public class PropertyAdapters {
         if (source.length != target.length)
             throw new IllegalArgumentException(
                     "The dimensions function returned " + source.length + " values, but the property has " + target.length + " dimensions.");
-        System.arraycopy(source, 0, target, 0, target.length);
+        // source is in numpy order (slowest axis first); target (shared with
+        // the values RAI and its RandomAccess) is in imglib2 order (fastest
+        // axis first), i.e. the numpy one reversed.
+        for (int i = 0; i < target.length; i++)
+            target[i] = source[target.length - 1 - i];
     }
 
     private static final class Missing {
@@ -557,10 +564,13 @@ public class PropertyAdapters {
 
     /**
      * A {@code RandomAccess} over the flat array of one n-dimensional entry,
-     * mapping positions to flat indices with the last dimension fastest
-     * (C order, matching the flattening the geff spec prescribes).
-     * The {@code dims} array is shared with the values {@link PropertyRAI},
-     * so the adapter's update closure and the access stay in sync.
+     * mapping positions to flat indices with the first dimension fastest
+     * (the imglib2 convention — the {@code dims} array is in imglib2 order,
+     * see {@link #copyDims}). For an entry whose numpy shape is the dims
+     * array reversed, this maps an imglib2 position to the same element as
+     * numpy C-order flattening prescribes. The {@code dims} array is shared
+     * with the values {@link PropertyRAI}, so the adapter's update closure
+     * and the access stay in sync.
      */
     private static class ArrayRandomAccess<P, T> extends Point implements RandomAccess<T> {
         private final T type;

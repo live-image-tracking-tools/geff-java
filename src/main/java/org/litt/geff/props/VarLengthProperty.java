@@ -107,13 +107,15 @@ public class VarLengthProperty<T extends Type<T>> implements GeffProperty<T>, Im
             /*
              * The shape values are stored in numpy order (slowest axis
              * first), as mandated by the geff spec: values column i+1 is the
-             * size of the imglib2 dimension i (the imglib2 dimension i is
-             * the slowest of the entry). This coincides with imglib2 order
-             * only for 1-dimensional entries.
+             * size of numpy axis i. The imglib2 dimension 0 is the
+             * fastest-varying one, so it corresponds to the LAST numpy axis:
+             * the imglib2 dimensions are the numpy ones reversed, as
+             * everywhere else when a Zarr array enters the imglib2 world
+             * (e.g. N5Utils.open).
              */
             final int n = dataDimensions.length;
             for (int i = 0; i < n; i++) {
-                dataDimensions[i] = valuesAccess.setPositionAndGet(i + 1).get();
+                dataDimensions[i] = valuesAccess.setPositionAndGet(n - i).get();
             }
         }
     }

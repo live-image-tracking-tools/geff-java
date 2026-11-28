@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
 
+import org.janelia.saalfeldlab.n5.DatasetAttributes;
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.saalfeldlab.n5.imglib2.N5Utils;
-import org.janelia.saalfeldlab.n5.DatasetAttributes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -123,6 +123,43 @@ public class VarLengthNdTest
 		{
 			index.set( i );
 			assertArrayEquals( POLY[ i ], supplier.get(), 1e-12, "node " + i );
+		}
+	}
+
+	/*
+	 * Try to test against the dimension order of imbli2 vs python.
+	 */
+	@Test
+	@DisplayName( "2D var-length positional access: values() is an imglib2 array, dim 0 = coords (fastest), dim 1 = points" )
+	void testPositionalAccess( @TempDir final Path dir ) throws IOException
+	{
+		final String path = dir.resolve( "positional.geff" ).toString();
+		write( path, nodes() );
+
+		final N5Reader n5 = IoUtils.openZarrReader( path );
+		final ElementIndex index = new ElementIndex();
+		final GeffProperty< DoubleType > polygon = IoUtils.loadVarLengthProperty( n5, "polygon", index,
+				"nodes/props/polygon/values", null, "nodes/props/polygon/data" );
+
+		for ( int i = 0; i < POLY.length; i++ )
+		{
+			index.set( i );
+			final int nPoints = POLY[ i ].length / 2;
+			// imglib2 dims: dim 0 = the 2 coordinates (fastest), dim 1 = the points.
+			assertEquals( 2, polygon.values().dimension( 0 ), "n_dims of node " + i );
+			assertEquals( nPoints, polygon.values().dimension( 1 ), "n_points of node " + i );
+			// POLY[i] is flat interleaved: POLY[i][2*p + c] is point p, coordinate c.
+			// Positional access must retrieve exactly that element, via getAt(c, p)
+			// (imglib2 order) as well as via a RandomAccess.
+			for ( int p = 0; p < nPoints; p++ )
+			{
+				for ( int c = 0; c < 2; c++ )
+				{
+					final double expected = POLY[ i ][ 2 * p + c ];
+					assertEquals( expected, polygon.getAt( c, p ).get(), 1e-12, "getAt(c=" + c + ", p=" + p + ") of node " + i );
+					assertEquals( expected, polygon.values().randomAccess().setPositionAndGet( c, p ).get(), 1e-12, "RA(c=" + c + ", p=" + p + ") of node " + i );
+				}
+			}
 		}
 	}
 

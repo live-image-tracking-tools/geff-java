@@ -122,10 +122,14 @@ import net.imglib2.view.Views;
  *     property, whose rows may differ in length per element;</li>
  * <li>an array accessor with a {@code numDimensions} argument and a dims
  *     function yields an n-dimensional var-length property: each element's
- *     entry is an array of that rank, given flattened and with per-element
- *     dimensions (in imglib2 order, last dimension fastest) by the dims
- *     function. E.g. a polygon is {@code numDimensions=2}, flat X,Y-interleaved
- *     points, and a dims function returning {@code {n_points, 2}};</li>
+ *     entry is an array of that rank, given flattened (numpy C order, last
+ *     dimension fastest) and with its shape in numpy order (slowest dimension
+ *     first) by the dims function. E.g. a polygon is {@code numDimensions=2},
+ *     flat X,Y-interleaved points, and a dims function returning {@code
+ *     {n_points, 2}}. On the in-memory {@code RandomAccessibleInterval}, the
+ *     dimensions are the imglib2 ones (fastest dimension first, e.g. {@code
+ *     {2, n_points}}), as everywhere when a Zarr array enters the imglib2
+ *     world;</li>
  * <li>an accessor returning one of the {@link org.litt.geff.props.Maybe} types
  *     yields an optional property, which additionally writes a {@code missing}
  *     dataset;</li>
