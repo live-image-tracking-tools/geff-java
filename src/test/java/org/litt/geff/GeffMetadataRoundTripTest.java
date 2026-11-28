@@ -29,6 +29,7 @@
 package org.litt.geff;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -115,6 +116,7 @@ public class GeffMetadataRoundTripTest
 		metadata.setEllipsoid( "covariance" );
 		metadata.setPolygon( "outline" );
 		metadata.setMesh( new MeshMetadata( "mesh_vertices", "mesh_triangles", "mesh_vertex_normals", null ) );
+		metadata.getMesh().setVertexAxes( List.of( "x", "y" ) );
 		metadata.setDisplayHints( new GeffDisplayHints( "x", "y", null, "t" ) );
 		metadata.setRelatedObjects( new RelatedObjects()
 				.image( "../raw/" )
@@ -131,6 +133,7 @@ public class GeffMetadataRoundTripTest
 		assertEquals( 2.0, read.getGeffAxes().get( 0 ).getOffset(), 1e-12 );
 		assertEquals( "covariance", read.getEllipsoid() );
 		assertEquals( "outline", read.getPolygon() );
+		assertEquals( List.of( "x", "y" ), read.getMesh().getVertexAxes() );
 
 		final RelatedObjects related = read.getRelatedObjects();
 		assertNotNull( related );
@@ -303,5 +306,17 @@ public class GeffMetadataRoundTripTest
 
 		assertThrows( IllegalArgumentException.class, () -> GeffMetadata.readFromZarr( path ),
 				"display hints naming undeclared axes must be rejected" );
+	}
+
+	@Test
+	@DisplayName( "MeshMetadata objects differing only in vertex_axes are not equal" )
+	void testMeshMetadataVertexAxesEquality()
+	{
+		final MeshMetadata a = new MeshMetadata( "mesh_vertices", "mesh_triangles", "mesh_vertex_normals", null );
+		final MeshMetadata b = new MeshMetadata( "mesh_vertices", "mesh_triangles", "mesh_vertex_normals", null );
+		b.setVertexAxes( List.of( "x", "y" ) );
+		assertNotEquals( a, b, "vertex_axes must take part in equality" );
+		assertEquals( a, new MeshMetadata( "mesh_vertices", "mesh_triangles", "mesh_vertex_normals", null ) );
+		assertNotEquals( a.hashCode(), b.hashCode() );
 	}
 }
