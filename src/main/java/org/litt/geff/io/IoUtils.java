@@ -1134,6 +1134,14 @@ public class IoUtils
 		if ( Intervals.numElements( img ) == 0 || dType.getDataType() == N5Utils.dataType( type ) )
 			return img;
 
+		// Only integer imglib2 types can be converted to an integer DType at
+		// write time. Fail eagerly with a clear message rather than letting a
+		// ClassCastException surface from within the converter later.
+		if ( !( type instanceof IntegerType ) )
+			throw new IllegalArgumentException(
+					"Cannot write a property with imglib2 type " + type.getClass().getSimpleName()
+							+ " as DType " + dType + ". Only integer imglib2 types can be written as a different (integer) DType." );
+
 		final NativeType< ? > target = switch ( dType.getDataType() )
 		{
 			case INT8 -> new ByteType();
