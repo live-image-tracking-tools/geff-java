@@ -2,8 +2,8 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "geff",
-#     "zarr",
+#     "geff==1.4.0.1.3",
+#     "zarr==3.1.6",
 # ]
 # ///
 """
@@ -421,13 +421,18 @@ def test_with_string_props():
     # string property's "values" dataset cannot be found (n5-zarr does not
     # register 'string'-typed datasets). Any other failure mode is a
     # genuine regression and must be reported as such.
-    if "GeffException" not in result.stderr or "dataset is missing" not in result.stderr:
+    if (
+        "GeffException" not in result.stderr
+        or "dataset is missing" not in result.stderr
+    ):
         print("   FAILED: Java failed with an unexpected error (not the")
         print("   known string-dtype limitation):")
         print("   STDERR:", result.stderr)
         return False
 
-    print("   PASSED: behaves as documented (string props unreadable, known limitation).")
+    print(
+        "   PASSED: behaves as documented (string props unreadable, known limitation)."
+    )
     return True
 
 
@@ -509,7 +514,9 @@ def test_with_polygon():
     }
     attrs["polygon"] = "polygon"
     store.attrs["geff"] = attrs
-    print(f"   Added polygon: {values.shape} values, {data.size} data values, 1 missing node")
+    print(
+        f"   Added polygon: {values.shape} values, {data.size} data values, 1 missing node"
+    )
 
     # Sanity check: the geff-python-written fixture itself must validate.
     memory = read_to_memory(str(original_path))
