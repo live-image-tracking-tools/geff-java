@@ -46,9 +46,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.Gson;
 
 /**
  * Round-trip tests for {@link GeffMetadata}: write metadata to a Zarr
@@ -109,7 +109,10 @@ public class GeffMetadataRoundTripTest
 
 		metadata.setNodePropsMetadata( Map.of(
 				"x", new PropMetadata( "x", "float64", false, GeffAxis.UNIT_MICROMETER, null, null ),
-				"seg_id", new PropMetadata( "seg_id", "uint16", false, null, null, null ) ) );
+				"seg_id", new PropMetadata( "seg_id", "uint16", false, null, null, null ),
+				"mesh_vertices", new PropMetadata( "mesh_vertices", "float32", true, GeffAxis.UNIT_MICROMETER, null, null ),
+				"mesh_triangles", new PropMetadata( "mesh_triangles", "int64", true, null, null, null ),
+				"mesh_vertex_normals", new PropMetadata( "mesh_vertex_normals", "float32", true, null, null, null ) ) );
 		metadata.setEdgePropsMetadata( new HashMap<>() );
 		metadata.setTrackNodeProps( Map.of( "lineage", "track_id", "tracklet", "tracklet_id" ) );
 		metadata.setSphere( "radius" );
@@ -318,5 +321,69 @@ public class GeffMetadataRoundTripTest
 		assertNotEquals( a, b, "vertex_axes must take part in equality" );
 		assertEquals( a, new MeshMetadata( "mesh_vertices", "mesh_triangles", "mesh_vertex_normals", null ) );
 		assertNotEquals( a.hashCode(), b.hashCode() );
+	}
+
+	@Test
+	@DisplayName( "Mesh metadata without vertices or triangles is rejected" )
+	void testMeshMetadataRequiredFields()
+	{
+		assertThrows( IllegalArgumentException.class, () -> new MeshMetadata( null, "mesh_triangles" ).validate(), "vertices is required" );
+		assertThrows( IllegalArgumentException.class, () -> new MeshMetadata( "mesh_vertices", null ).validate(), "triangles is required" );
+		assertThrows( IllegalArgumentException.class, () -> new MeshMetadata( "", "mesh_triangles" ).validate(), "vertices cannot be empty" );
+	}
+
+	@Test
+	@DisplayName( "Mesh metadata naming an undeclared property is rejected" )
+	void testMeshMetadataUnknownProperty( @TempDir final Path tempDir ) throws IOException
+	{
+		final String path = tempDir.resolve( "unknownprop.zarr" ).toString();
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setNodePropsMetadata( Map.of( "mesh_vertices", new PropMetadata( "mesh_vertices", "float32", true, null, null, null ) ) );
+		// Setters only self-validate; cross-references are checked by validate(),
+		// on read and on write.
+		metadata.setMesh( new MeshMetadata( "mesh_vertices", "nope" ) );
+		assertThrows( IllegalArgumentException.class, metadata::validate, "triangles must name a declared property" );
+
+		// Late binding: if the mesh is set before the props, validation on
+		// write still catches it.
+		final GeffMetadata late = new GeffMetadata( "1.3", false );
+		late.setMesh( new MeshMetadata( "mesh_vertices", "mesh_triangles" ) );
+		late.setNodePropsMetadata( Map.of( "mesh_vertices", new PropMetadata( "mesh_vertices", "float32", true, null, null, null ) ) );
+		assertThrows( IllegalArgumentException.class, () -> GeffMetadata.writeToZarr( late, path ), "write must validate the mesh cross-references" );
+	}
+
+	@Test
+	@DisplayName( "Mesh vertex_axes must name declared axes of spatial type" )
+	void testMeshMetadataVertexAxes( @TempDir final Path tempDir ) throws IOException
+	{
+		final String path = tempDir.resolve( "vertexaxes.zarr" ).toString();
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setGeffAxes( List.of(
+				GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createTimeAxis( "t", GeffAxis.UNIT_SECOND ) ) );
+		metadata.setNodePropsMetadata( Map.of(
+				"mesh_vertices", new PropMetadata( "mesh_vertices", "float32", true, null, null, null ),
+				"mesh_triangles", new PropMetadata( "mesh_triangles", "int64", true, null, null, null ) ) );
+
+		final MeshMetadata bad1 = new MeshMetadata( "mesh_vertices", "mesh_triangles" );
+		bad1.setVertexAxes( List.of( "x", "nope" ) );
+		metadata.setMesh( bad1 );
+		assertThrows( IllegalArgumentException.class, metadata::validate, "vertex_axes must name declared axes" );
+
+		final MeshMetadata bad2 = new MeshMetadata( "mesh_vertices", "mesh_triangles" );
+		bad2.setVertexAxes( List.of( "x", "t" ) );
+		metadata.setMesh( bad2 );
+		assertThrows( IllegalArgumentException.class, metadata::validate, "vertex_axes must name spatial axes" );
+
+		// Late binding: with no axes declared, the vertex_axes check is
+		// skipped, but declaring axes afterwards makes the write fail.
+		final MeshMetadata ok = new MeshMetadata( "mesh_vertices", "mesh_triangles" );
+		ok.setVertexAxes( List.of( "x", "y" ) );
+		final GeffMetadata noAxes = new GeffMetadata( "1.3", false );
+		noAxes.setNodePropsMetadata( metadata.getNodePropsMetadata() );
+		noAxes.setMesh( ok );
+		noAxes.validate(); // no axes declared: skipped silently
+		noAxes.setGeffAxes( List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ) );
+		assertThrows( IllegalArgumentException.class, () -> GeffMetadata.writeToZarr( noAxes, path ), "write must reject vertex_axes naming an undeclared axis" );
 	}
 }

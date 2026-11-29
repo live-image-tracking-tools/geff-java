@@ -85,6 +85,22 @@ public class MeshMetadata
 		this.triangleNormals = triangleNormals;
 	}
 
+	/**
+	 * Validates this mesh specification according to the GEFF schema rules: the
+	 * {@code vertices} and {@code triangles} properties are required.
+	 *
+	 * @throws IllegalArgumentException
+	 *             if a required field is missing.
+	 */
+	public void validate()
+	{
+		if ( vertices == null || vertices.trim().isEmpty() )
+			throw new IllegalArgumentException( "mesh vertices property name cannot be null or empty" );
+
+		if ( triangles == null || triangles.trim().isEmpty() )
+			throw new IllegalArgumentException( "mesh triangles property name cannot be null or empty" );
+	}
+
 	// Getters and Setters
 	public String getVertices()
 	{
