@@ -1,6 +1,8 @@
 package org.litt.geff.validate;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,9 +13,13 @@ import java.util.Map;
 
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.N5Writer;
+import org.janelia.saalfeldlab.n5.imglib2.N5Utils;
 import org.junit.jupiter.api.DisplayName;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import net.imglib2.img.array.ArrayImgs;
 import org.litt.geff.GeffAxis;
 import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
@@ -27,6 +33,7 @@ import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Maybe;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
 import org.litt.geff.props.Maybe.MaybeLongArray;
@@ -552,5 +559,87 @@ public class GeffValidatorTest
 		final List< PN > nodes = List.of( new PN( 0, new double[] { 0, 0, 1, 0, 1, Double.NaN } ) );
 		final Loaded loaded = writeAndLoadPolygon( dir, "nan-polygon.zarr", nodes, xyAxes(), 2 );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "finite" ) );
+	}
+
+	// ------------------------------------------------------------------------
+	// Fixed-length mesh properties
+	// ------------------------------------------------------------------------
+
+	/**
+	 * The mesh properties may be stored as fixed-length properties (same
+	 * shape for all elements, e.g. a standardized mesh): their per-element
+	 * view presents the same dim convention as the var-length one (columns
+	 * first, vertices/triangles second), so the mesh checks apply unchanged.
+	 * geff-python does not distinguish the two storage modes either.
+	 */
+	private Loaded writeAndLoadFixedLengthMesh( final Path dir, final String name, final long outOfBoundsIndex )
+			throws IOException, GeffException
+	{
+		final int nE = 2, nV = 4, nT = 2;
+		final String path = dir.resolve( name ).toString();
+
+		// Write the ids with the writer, then hand-write the fixed-length
+		// mesh datasets with zarr shapes (N, V, 3) and (N, T, 3), i.e.
+		// imglib2 dims (3, V, N) and (3, T, N).
+		record ID( int id )
+		{}
+		try (N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			new GeffPropertyWriter<>( List.of( new ID( 0 ), new ID( 1 ) ), ElementType.NODE )
+					.id( ( java.util.function.ToLongFunction< ID > ) ID::id, "<u8" )
+					.write( n5, null, 0 );
+			final var verts = ArrayImgs.doubles( 3, nV, nE );
+			for ( int e = 0; e < nE; e++ )
+				for ( int v = 0; v < nV; v++ )
+					for ( int c = 0; c < 3; c++ )
+						verts.randomAccess().setPositionAndGet( c, v, e ).set( e * 100.0 + v * 10.0 + c );
+			N5Utils.save( verts, n5, "nodes/props/mesh_vertices/values", new int[] { 3, nV, nE }, null );
+			final var tris = ArrayImgs.longs( 3, nT, nE );
+			for ( int e = 0; e < nE; e++ )
+				for ( int t = 0; t < nT; t++ )
+					for ( int c = 0; c < 3; c++ )
+						tris.randomAccess().setPositionAndGet( c, t, e )
+								.set( outOfBoundsIndex >= 0 && e == 1 && t == 1 && c == 0 ? outOfBoundsIndex : ( t + c ) % nV );
+			N5Utils.save( tris, n5, "nodes/props/mesh_triangles/values", new int[] { 3, nT, nE }, null );
+		}
+
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setGeffAxes( List.of(
+				GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "y", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "z", GeffAxis.UNIT_MICROMETER ) ) );
+		metadata.setNodePropsMetadata( Map.of(
+				"mesh_vertices", new PropMetadata( "mesh_vertices", "float64", false, null, null, null ),
+				"mesh_triangles", new PropMetadata( "mesh_triangles", "int64", false, null, null, null ) ) );
+		metadata.setMesh( new MeshMetadata( "mesh_vertices", "mesh_triangles" ) );
+		GeffMetadata.writeToZarr( metadata, path );
+
+		try (N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			final GeffMetadata read = GeffMetadata.readFromZarr( path );
+			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperty< ? > verts = props.properties().get( "mesh_vertices" );
+			assertFalse( verts.isVarlength(), "the vertices property must be loaded as fixed-length" );
+			assertEquals( 3, verts.values().dimension( 0 ), "coordinate columns in dim 0" );
+			assertEquals( nV, verts.values().dimension( 1 ), "vertices in dim 1" );
+			return new Loaded( read, props );
+		}
+	}
+
+	@Test
+	@DisplayName( "A fixed-length mesh validates like a var-length one" )
+	void testFixedLengthMeshValid( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		final Loaded loaded = writeAndLoadFixedLengthMesh( dir, "fixed-ok.zarr", -1 );
+		assertDoesNotThrow( () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) );
+	}
+
+	@Test
+	@DisplayName( "Fixed-length mesh violations are detected (out-of-bounds index)" )
+	void testFixedLengthMeshOutOfBounds( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// Element 1, triangle 1, index 0 holds the out-of-bounds index 9.
+		final Loaded loaded = writeAndLoadFixedLengthMesh( dir, "fixed-bad.zarr", 9 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "[0, 4)" ) );
 	}
 }
