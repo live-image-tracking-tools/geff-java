@@ -412,7 +412,8 @@ public class GeffMetadata
 	}
 
 	/**
-	 * Sets the mesh shape specification of nodes.
+	 * Sets the mesh shape specification of nodes. If {@code mesh} is not
+	 * <code>null</code>, validate it.
 	 *
 	 * @param mesh
 	 *            the mesh shape specification, or {@code null} to unset.
@@ -420,6 +421,51 @@ public class GeffMetadata
 	public void setMesh( final MeshMetadata mesh )
 	{
 		this.mesh = mesh;
+		if ( mesh != null )
+			mesh.validate();
+	}
+
+	/**
+	 * Checks that the mesh metadata, if any, references node properties that
+	 * are declared in {@link #getNodePropsMetadata()}, and that its
+	 * {@code vertex_axes}, if any, name axes that are declared in
+	 * {@link #getGeffAxes()} and of spatial type. Does nothing when there is
+	 * no mesh metadata, and skips the axis checks when no axes are declared.
+	 */
+	private void checkMesh()
+	{
+		if ( mesh == null )
+			return;
+
+		checkMeshProperty( "vertices", mesh.getVertices() );
+		checkMeshProperty( "triangles", mesh.getTriangles() );
+		checkMeshProperty( "vertex_normals", mesh.getVertexNormals() );
+		checkMeshProperty( "triangle_normals", mesh.getTriangleNormals() );
+
+		if ( mesh.getVertexAxes() == null || geffAxes == null )
+			return;
+		for ( final String axisName : mesh.getVertexAxes() )
+			checkMeshVertexAxis( axisName );
+	}
+
+	private void checkMeshProperty( final String role, final String propertyName )
+	{
+		if ( propertyName == null )
+			return;
+		if ( nodePropsMetadata == null || !nodePropsMetadata.containsKey( propertyName ) )
+			throw new IllegalArgumentException( "Mesh metadata " + role + " names property " + propertyName + " not found in node_props_metadata " + ( nodePropsMetadata == null ? "{}" : nodePropsMetadata.keySet() ) );
+	}
+
+	private void checkMeshVertexAxis( final String axisName )
+	{
+		for ( final GeffAxis axis : geffAxes )
+			if ( axisName.equals( axis.getName() ) )
+			{
+				if ( !GeffAxis.TYPE_SPACE.equals( axis.getType() ) )
+					throw new IllegalArgumentException( "Mesh vertex_axes name " + axisName + " refers to an axis of type " + axis.getType() + ", not " + GeffAxis.TYPE_SPACE );
+				return;
+			}
+		throw new IllegalArgumentException( "Mesh vertex_axes name " + axisName + " not found in axes " + Arrays.asList( getAxisNames() ) );
 	}
 
 	public Map< String, Object > getExtra()
@@ -685,19 +731,21 @@ public class GeffMetadata
 	public void validate()
 	{
 		if ( geffVersion == null )
-		{ throw new IllegalArgumentException( "geff_version is missing." ); }
+			throw new IllegalArgumentException( "geff_version is missing." );
 
 		// Check display hints consistency if provided
 		if ( displayHints != null )
 			displayHints.validate();
 		checkDisplayHints();
+
+		// Check mesh metadata consistency if provided
+		checkMesh();
 	}
 
 	private static void checkDisplayHint( final String hintName, final String axisName, final List< String > axisNames )
 	{
 		if ( axisName != null && !axisNames.contains( axisName ) )
-		{ throw new IllegalArgumentException(
-				"Display hint " + hintName + " name " + axisName + " not found in axes " + axisNames ); }
+			throw new IllegalArgumentException( "Display hint " + hintName + " name " + axisName + " not found in axes " + axisNames );
 	}
 
 	/**
