@@ -62,7 +62,28 @@ public final class GeffValidator
 	 */
 	public static void validateMesh( final GeffMetadata metadata, final GeffProperties properties )
 	{
-		final MeshMetadata mesh = metadata.getMesh();
+		validateMesh( metadata.getMesh(), metadata.getAxisNamesByType( GeffAxis.TYPE_SPACE ).length, properties );
+	}
+
+	/**
+	 * Validates the mesh data of a geff graph, given the mesh specification
+	 * and the number of spatial axes. This is the lower-level flavor of
+	 * {@link #validateMesh(GeffMetadata, GeffProperties)}, for callers that
+	 * check a graph without a {@link GeffMetadata} — e.g. the writer facade
+	 * before writing.
+	 *
+	 * @param mesh
+	 *            the mesh specification, naming the mesh properties
+	 * @param numSpatialAxes
+	 *            the number of spatial-type axes declared by the graph; must
+	 *            be 3 for meshes
+	 * @param properties
+	 *            the node properties of the graph
+	 * @throws IllegalArgumentException
+	 *             if a check fails.
+	 */
+	public static void validateMesh( final MeshMetadata mesh, final int numSpatialAxes, final GeffProperties properties )
+	{
 		if ( mesh == null )
 			return;
 
@@ -71,9 +92,8 @@ public final class GeffValidator
 		 * specification); the columns of the vertices and normals arrays follow
 		 * them.
 		 */
-		final String[] spatialAxes = metadata.getAxisNamesByType( GeffAxis.TYPE_SPACE );
-		if ( spatialAxes.length != 3 )
-			throw new IllegalArgumentException( "Must define exactly 3 space axes in order to have mesh data, got " + spatialAxes.length );
+		if ( numSpatialAxes != 3 )
+			throw new IllegalArgumentException( "Must define exactly 3 space axes in order to have mesh data, got " + numSpatialAxes );
 
 		final GeffProperty< ? > vertices = requireProperty( properties, "mesh vertices", mesh.getVertices() );
 		final GeffProperty< ? > triangles = requireProperty( properties, "mesh triangles", mesh.getTriangles() );

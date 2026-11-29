@@ -15,19 +15,11 @@ import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.saalfeldlab.n5.RawCompression;
 import org.janelia.saalfeldlab.n5.imglib2.N5Utils;
 import org.janelia.saalfeldlab.n5.zarr.DType;
+import org.litt.geff.MeshMetadata;
 import org.litt.geff.io.IoUtils.DatasetPaths;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FixedLengthProperty;
-import org.litt.geff.props.GeffProperties;
-import org.litt.geff.props.GeffProperty;
-import org.litt.geff.props.GeffPropertyType;
-import org.litt.geff.props.PropertyAdapter;
-import org.litt.geff.props.PropertyAdapters;
-import org.litt.geff.props.StringAsVarLengthPropertyAdapter;
-import org.litt.geff.props.VarLengthData;
-import org.litt.geff.props.VarLengthDataImpl;
-import org.litt.geff.props.VarLengthWriteProperty;
 import org.litt.geff.props.FunctionTypes.ToBooleanArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToBooleanFunction;
 import org.litt.geff.props.FunctionTypes.ToByteArrayFunction;
@@ -55,6 +47,20 @@ import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
 import org.litt.geff.props.FunctionTypes.ToShortArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToShortFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
+import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.GeffProperty;
+import org.litt.geff.props.GeffPropertyType;
+import org.litt.geff.props.ImgBacked;
+import org.litt.geff.props.Maybe.MaybeDoubleArray;
+import org.litt.geff.props.Maybe.MaybeFloatArray;
+import org.litt.geff.props.Maybe.MaybeLongArray;
+import org.litt.geff.props.PropertyAdapter;
+import org.litt.geff.props.PropertyAdapters;
+import org.litt.geff.props.StringAsVarLengthPropertyAdapter;
+import org.litt.geff.props.VarLengthData;
+import org.litt.geff.props.VarLengthDataImpl;
+import org.litt.geff.props.VarLengthWriteProperty;
+import org.litt.geff.validate.GeffValidator;
 
 import net.imglib2.FinalInterval;
 import net.imglib2.RandomAccessibleInterval;
@@ -173,6 +179,13 @@ public class GeffPropertyWriter<O> {
 
     private final List<GeffProperty<?>> props = new ArrayList<>();
     private final List<DType> propsDTypes = new ArrayList<>();
+
+    /**
+     * The mesh specification built by {@link #addMesh(...)}, if it was called.
+     * Kept so that {@link #write(N5Writer, Compression, int, String)} can
+     * validate the harvested mesh data before writing it.
+     */
+    private MeshMetadata meshMetadata = null;
 
 
     /**
@@ -345,6 +358,189 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
 
+    // ------------------------------------------------------------------------
+    // Mesh facade
+    // ------------------------------------------------------------------------
+
+    /** Identifier of the mesh vertices property created by {@link #addMesh}. */
+    public static final String MESH_VERTICES_PROP = "mesh_vertices";
+
+    /** Identifier of the mesh triangles property created by {@link #addMesh}. */
+    public static final String MESH_TRIANGLES_PROP = "mesh_triangles";
+
+    /** Identifier of the mesh vertex normals property created by {@link #addMesh}. */
+    public static final String MESH_VERTEX_NORMALS_PROP = "mesh_vertex_normals";
+
+    /** Identifier of the mesh triangle normals property created by {@link #addMesh}. */
+    public static final String MESH_TRIANGLE_NORMALS_PROP = "mesh_triangle_normals";
+
+    /**
+     * The DType of the mesh triangles property: the mesh specification
+     * requires signed 64-bit integers, while the default DType of a
+     * {@code long[]} accessor would be unsigned.
+     */
+    private static final String MESH_TRIANGLES_DTYPE = "<i8";
+
+    /**
+	 * Register a mesh for writing, following the geff mesh specification. The
+	 * mesh properties are registered as 2D var-length properties with canonical
+	 * names ({@link #MESH_VERTICES_PROP} etc.), with per-element dims derived
+	 * from the accessors ({@code (V, 3)} for vertices and normals,
+	 * {@code (T, 3)} for triangles) and the triangles DType forced to
+	 * {@code <i8} as the specification requires. The returned
+	 * {@link MeshMetadata} names the properties; the client attaches it to its
+	 * {@code GeffMetadata} ({@code setMesh}) and writes the metadata itself, as
+	 * this writer never writes geff metadata.
+	 * <p>
+	 * Per the mesh specification, meshes define 3D shapes: each element's
+	 * vertices accessor must return the interleaved x, y, z coordinates of V
+	 * vertices ({@code V*3} values), its triangles accessor the {@code T*3}
+	 * vertex indices of T triangles. An element whose accessors return a
+	 * missing {@code Maybe} simply has no mesh; all mesh properties must be
+	 * missing together for such elements (checked at write time, along with the
+	 * other mesh rules: at least 3 vertices, at least 1 triangle, triangle
+	 * indices in bounds and distinct, normals matching the shape of their
+	 * reference arrays).
+	 * <p>
+	 * Example:
+	 * 
+	 * <pre>{@code
+	 * GeffPropertyWriter< Spot > writer = new GeffPropertyWriter<>( spots, NODE ).id( Spot::id, "<u8" );
+	 * MeshMetadata mesh = writer.addMesh( Spot::meshVertices, Spot::meshTriangles, Spot::meshVertexNormals, null );
+	 * writer.write( n5 );
+	 * metadata.setMesh( mesh );
+	 * GeffMetadata.writeToZarr( metadata, path );
+	 * }</pre>
+	 *
+	 * @param vertices
+	 *            accessor returning the per-element vertices array ({@code
+	 *            MaybeFloatArray} or a missing one); must not be {@code null}
+	 * @param triangles
+	 *            accessor returning the per-element triangle indices array;
+	 *            must not be {@code null}
+	 * @param vertexNormals
+	 *            accessor returning the per-element vertex normals array, or
+	 *            {@code null} to not register vertex normals at all
+	 * @param triangleNormals
+	 *            accessor returning the per-element triangle normals array, or
+	 *            {@code null} to not register triangle normals at all
+	 * @return the {@code MeshMetadata} to attach to the graph's
+	 *         {@code GeffMetadata}
+	 */
+    public MeshMetadata addMesh(
+            final ToMaybeFloatArrayFunction<O> vertices,
+            final ToMaybeLongArrayFunction<O> triangles,
+            final ToMaybeFloatArrayFunction<O> vertexNormals,
+            final ToMaybeFloatArrayFunction<O> triangleNormals )
+    {
+        if ( vertices == null )
+            throw new IllegalArgumentException( "The mesh vertices accessor must not be null." );
+        if ( triangles == null )
+            throw new IllegalArgumentException( "The mesh triangles accessor must not be null." );
+
+        add( MESH_VERTICES_PROP, vertices, 2, o -> new long[] { maybeFloatLength( vertices.apply( o ) ) / 3, 3 }, null );
+        add( MESH_TRIANGLES_PROP, triangles, 2, o -> new long[] { maybeLongLength( triangles.apply( o ) ) / 3, 3 }, MESH_TRIANGLES_DTYPE );
+        if ( vertexNormals != null )
+            add( MESH_VERTEX_NORMALS_PROP, vertexNormals, 2, o -> new long[] { maybeFloatLength( vertexNormals.apply( o ) ) / 3, 3 }, null );
+        if ( triangleNormals != null )
+            add( MESH_TRIANGLE_NORMALS_PROP, triangleNormals, 2, o -> new long[] { maybeFloatLength( triangleNormals.apply( o ) ) / 3, 3 }, null );
+
+        meshMetadata = new MeshMetadata( MESH_VERTICES_PROP, MESH_TRIANGLES_PROP,
+                vertexNormals == null ? null : MESH_VERTEX_NORMALS_PROP,
+                triangleNormals == null ? null : MESH_TRIANGLE_NORMALS_PROP );
+        return meshMetadata;
+    }
+
+    /**
+     * Register a mesh with vertex normals only. See {@link #addMesh(ToMaybeFloatArrayFunction,
+     * ToMaybeLongArrayFunction, ToMaybeFloatArrayFunction, ToMaybeFloatArrayFunction)}.
+     */
+    public MeshMetadata addMesh(
+            final ToMaybeFloatArrayFunction<O> vertices,
+            final ToMaybeLongArrayFunction<O> triangles,
+            final ToMaybeFloatArrayFunction<O> vertexNormals )
+    {
+        return addMesh( vertices, triangles, vertexNormals, null );
+    }
+
+    /**
+     * Register a mesh without normals. See {@link #addMesh(ToMaybeFloatArrayFunction,
+     * ToMaybeLongArrayFunction, ToMaybeFloatArrayFunction, ToMaybeFloatArrayFunction)}.
+     */
+    public MeshMetadata addMesh(
+            final ToMaybeFloatArrayFunction<O> vertices,
+            final ToMaybeLongArrayFunction<O> triangles )
+    {
+        return addMesh( vertices, triangles, null, null );
+    }
+
+    /**
+     * {@code double} flavor of {@link #addMesh(ToMaybeFloatArrayFunction,
+     * ToMaybeLongArrayFunction, ToMaybeFloatArrayFunction, ToMaybeFloatArrayFunction)}:
+     * the properties are stored with a float64 DType instead of float32.
+     */
+    public MeshMetadata addMesh(
+            final ToMaybeDoubleArrayFunction<O> vertices,
+            final ToMaybeLongArrayFunction<O> triangles,
+            final ToMaybeDoubleArrayFunction<O> vertexNormals,
+            final ToMaybeDoubleArrayFunction<O> triangleNormals )
+    {
+        if ( vertices == null )
+            throw new IllegalArgumentException( "The mesh vertices accessor must not be null." );
+        if ( triangles == null )
+            throw new IllegalArgumentException( "The mesh triangles accessor must not be null." );
+
+        add( MESH_VERTICES_PROP, vertices, 2, o -> new long[] { maybeDoubleLength( vertices.apply( o ) ) / 3, 3 }, null );
+        add( MESH_TRIANGLES_PROP, triangles, 2, o -> new long[] { maybeLongLength( triangles.apply( o ) ) / 3, 3 }, MESH_TRIANGLES_DTYPE );
+        if ( vertexNormals != null )
+            add( MESH_VERTEX_NORMALS_PROP, vertexNormals, 2, o -> new long[] { maybeDoubleLength( vertexNormals.apply( o ) ) / 3, 3 }, null );
+        if ( triangleNormals != null )
+            add( MESH_TRIANGLE_NORMALS_PROP, triangleNormals, 2, o -> new long[] { maybeDoubleLength( triangleNormals.apply( o ) ) / 3, 3 }, null );
+
+        meshMetadata = new MeshMetadata( MESH_VERTICES_PROP, MESH_TRIANGLES_PROP,
+                vertexNormals == null ? null : MESH_VERTEX_NORMALS_PROP,
+                triangleNormals == null ? null : MESH_TRIANGLE_NORMALS_PROP );
+        return meshMetadata;
+    }
+
+    /**
+     * Register a mesh with vertex normals only. See {@link #addMesh(ToMaybeDoubleArrayFunction,
+     * ToMaybeLongArrayFunction, ToMaybeDoubleArrayFunction, ToMaybeDoubleArrayFunction)}.
+     */
+    public MeshMetadata addMesh(
+            final ToMaybeDoubleArrayFunction<O> vertices,
+            final ToMaybeLongArrayFunction<O> triangles,
+            final ToMaybeDoubleArrayFunction<O> vertexNormals )
+    {
+        return addMesh( vertices, triangles, vertexNormals, null );
+    }
+
+    /**
+     * Register a mesh without normals. See {@link #addMesh(ToMaybeDoubleArrayFunction,
+     * ToMaybeLongArrayFunction, ToMaybeDoubleArrayFunction, ToMaybeDoubleArrayFunction)}.
+     */
+    public MeshMetadata addMesh(
+            final ToMaybeDoubleArrayFunction<O> vertices,
+            final ToMaybeLongArrayFunction<O> triangles )
+    {
+        return addMesh( vertices, triangles, null, null );
+    }
+
+    private static long maybeFloatLength( final MaybeFloatArray a )
+    {
+        return a == null || !a.isPresent() ? 0 : a.get().length;
+    }
+
+    private static long maybeDoubleLength( final MaybeDoubleArray a )
+    {
+        return a == null || !a.isPresent() ? 0 : a.get().length;
+    }
+
+    private static long maybeLongLength( final MaybeLongArray a )
+    {
+        return a == null || !a.isPresent() ? 0 : a.get().length;
+    }
+
     /**
      * Harvest properties and return as {@code GeffProperties}.
      */
@@ -404,6 +600,11 @@ public class GeffPropertyWriter<O> {
             throw new IllegalStateException("No id property set");
 
         collectPropertyValues();
+
+        // Fail eagerly on malformed mesh data before anything is written.
+        if (meshMetadata != null)
+            GeffValidator.validateMesh(meshMetadata, 3, new GeffProperties(elementType, id, props));
+
         final Compression compression = optionalCompression != null ? optionalCompression : new RawCompression();
         IoUtils.writeProperty(n5, Cast.unchecked(id), DatasetPaths.ofId(elementType, geffGroup), idDType, compression, chunkSize);
         for (int i = 0; i < props.size(); i++) {
