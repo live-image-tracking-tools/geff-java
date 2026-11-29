@@ -26,3 +26,6 @@ cross-language-tests/data/*.zarr/
 .project
 .settings/
 
+
+# Tutorial sample output
+samples/
