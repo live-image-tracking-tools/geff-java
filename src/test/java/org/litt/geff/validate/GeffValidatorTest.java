@@ -22,9 +22,12 @@ import org.litt.geff.PropMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementType;
+import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToMaybeDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.Maybe;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
 import org.litt.geff.props.Maybe.MaybeLongArray;
 
@@ -326,5 +329,228 @@ public class GeffValidatorTest
 						new long[] { 0, 1, 2 }, null, null ) );
 		final Loaded loaded = writeAndLoad( dir, "inf.zarr", nodes, false, null, 3 );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "finite" ) );
+	}
+
+	// ------------------------------------------------------------------------
+	// Sphere
+	// ------------------------------------------------------------------------
+
+	/** A client object carrying the sphere property of one node; null = missing. */
+	private static record SN( int id, Maybe.MaybeDouble radius )
+	{}
+
+	/**
+	 * Writes a geff file with a sphere property and the given axes, and loads
+	 * it back.
+	 *
+	 * @param axes
+	 *            the axes to declare in the metadata, or {@code null} for
+	 *            none.
+	 */
+	private Loaded writeAndLoadSphere( final Path dir, final String name, final List< SN > nodes,
+			final List< GeffAxis > axes, final boolean varlength ) throws IOException, GeffException
+	{
+		final String path = dir.resolve( name ).toString();
+		try (N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			final GeffPropertyWriter< SN > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
+					.id( ( java.util.function.ToLongFunction< SN > ) n -> n.id(), "<u8" );
+			if ( varlength )
+				writer.add( "radius", ( ToMaybeDoubleFunction< SN > ) n -> n.radius(), "<f8" );
+			else
+				writer.add( "radius", ( ToMaybeDoubleFunction< SN > ) n -> n.radius() );
+			writer.write( n5, null, 0 );
+		}
+
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		if ( axes != null )
+			metadata.setGeffAxes( axes );
+		metadata.setNodePropsMetadata( Map.of( "radius", new PropMetadata( "radius", "float64", varlength, null, null, null ) ) );
+		metadata.setSphere( "radius" );
+		GeffMetadata.writeToZarr( metadata, path );
+
+		try (N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			return new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+		}
+	}
+
+	@Test
+	@DisplayName( "Valid sphere passes, missing radii are skipped" )
+	void testValidSphere( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		final List< SN > nodes = List.of(
+				new SN( 0, new Maybe.MaybeDouble( 1.5 ) ),
+				new SN( 1, new Maybe.MaybeDouble() ) );
+		final Loaded loaded = writeAndLoadSphere( dir, "ok-sphere.zarr", nodes,
+				List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ), false );
+		assertDoesNotThrow( () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) );
+	}
+
+	@Test
+	@DisplayName( "Negative sphere radius throws" )
+	void testNegativeSphere( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		final List< SN > nodes = List.of(
+				new SN( 0, new Maybe.MaybeDouble( 1.0 ) ),
+				new SN( 1, new Maybe.MaybeDouble( -2.0 ) ) );
+		final Loaded loaded = writeAndLoadSphere( dir, "neg-sphere.zarr", nodes,
+				List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ), false );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "non-negative" ) );
+	}
+
+	@Test
+	@DisplayName( "A sphere property holding several values per node throws" )
+	void testSphereWrongShape( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// A fixed-length property with 2 values per node: the full values
+		// array is (N, 2), which geff-python rejects as non-1D.
+		record FN( int id, double[] radii )
+		{}
+		final List< FN > nodes = List.of( new FN( 0, new double[] { 1, 2 } ) );
+		final String path = dir.resolve( "shape-sphere.zarr" ).toString();
+		try (N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			new GeffPropertyWriter<>( nodes, ElementType.NODE )
+					.id( ( java.util.function.ToLongFunction< FN > ) n -> n.id(), "<u8" )
+					.add( "radius", ( ToDoubleArrayFunction< FN > ) n -> n.radii(), 2 )
+					.write( n5, null, 0 );
+		}
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setNodePropsMetadata( Map.of( "radius", new PropMetadata( "radius", "float64", false, null, null, null ) ) );
+		metadata.setSphere( "radius" );
+		GeffMetadata.writeToZarr( metadata, path );
+		try (N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			final Loaded loaded = new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "scalar" ) );
+		}
+	}
+
+	// ------------------------------------------------------------------------
+	// Polygon
+	// ------------------------------------------------------------------------
+
+	/** A client object carrying the polygon property of one node; null = missing. */
+	private record PN( int id, double[] points )
+	{}
+
+	/**
+	 * Writes a geff file with a polygon property and the given axes, and
+	 * loads it back.
+	 *
+	 * @param axes
+	 *            the axes to declare in the metadata, or {@code null} for
+	 *            none.
+	 * @param pointDims
+	 *            the number of values per point, used for the on-disk dims
+	 *            function (in numpy order: {n_points, pointDims}).
+	 */
+	private Loaded writeAndLoadPolygon( final Path dir, final String name, final List< PN > nodes,
+			final List< GeffAxis > axes, final int pointDims ) throws IOException, GeffException
+	{
+		final String path = dir.resolve( name ).toString();
+		try (N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			new GeffPropertyWriter<>( nodes, ElementType.NODE )
+					.id( ( java.util.function.ToLongFunction< PN > ) n -> n.id(), "<u8" )
+					.add( "outline", ( ToMaybeDoubleArrayFunction< PN > ) n -> n.points() == null ? new MaybeDoubleArray() : new MaybeDoubleArray( n.points() ),
+							2, n -> new long[] { n.points() == null ? 0 : n.points().length / pointDims, pointDims } )
+					.write( n5, null, 0 );
+		}
+
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		if ( axes != null )
+			metadata.setGeffAxes( axes );
+		metadata.setNodePropsMetadata( Map.of( "outline", new PropMetadata( "outline", "float64", true, null, null, null ) ) );
+		metadata.setPolygon( "outline" );
+		GeffMetadata.writeToZarr( metadata, path );
+
+		try (N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			return new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+		}
+	}
+
+	private static List< GeffAxis > xyAxes()
+	{
+		return List.of(
+				GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "y", GeffAxis.UNIT_MICROMETER ) );
+	}
+
+	@Test
+	@DisplayName( "Valid 2D polygon passes, missing entries are skipped" )
+	void testValidPolygon( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// Square outline: 4 points of 2 coordinates.
+		final List< PN > nodes = List.of(
+				new PN( 0, new double[] { 0, 0, 1, 0, 1, 1, 0, 1 } ),
+				new PN( 1, null ) );
+		final Loaded loaded = writeAndLoadPolygon( dir, "ok-polygon.zarr", nodes, xyAxes(), 2 );
+		assertDoesNotThrow( () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) );
+	}
+
+	@Test
+	@DisplayName( "A polygon property without declared axes throws" )
+	void testPolygonNoAxes( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		final List< PN > nodes = List.of( new PN( 0, new double[] { 0, 0, 1, 0, 1, 1 } ) );
+		final Loaded loaded = writeAndLoadPolygon( dir, "no-axes.zarr", nodes, null, 2 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "space axes" ) );
+	}
+
+	@Test
+	@DisplayName( "Polygon columns not matching the spatial axes throw" )
+	void testPolygonColumnMismatch( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// 2 spatial axes declared, but 3D points.
+		final List< PN > nodes = List.of( new PN( 0, new double[] { 0, 0, 0, 1, 0, 0, 1, 1, 0 } ) );
+		final Loaded loaded = writeAndLoadPolygon( dir, "mismatch.zarr", nodes, xyAxes(), 3 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "spatial dimensions" ) );
+	}
+
+	@Test
+	@DisplayName( "Polygons with fewer than 3 points throw" )
+	void testPolygonTooFewPoints( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		final List< PN > nodes = List.of( new PN( 0, new double[] { 0, 0, 1, 0 } ) );
+		final Loaded loaded = writeAndLoadPolygon( dir, "2points.zarr", nodes, xyAxes(), 2 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "at least 3 points" ) );
+	}
+
+	@Test
+	@DisplayName( "A 1D polygon property throws" )
+	void testPolygon1D( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// Declared as 1D var-length: 5 scalar values, not points.
+		final List< PN > nodes = List.of( new PN( 0, new double[] { 1, 2, 3, 4, 5 } ) );
+		final String path = dir.resolve( "1d.zarr" ).toString();
+		try (N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			new GeffPropertyWriter<>( nodes, ElementType.NODE )
+					.id( ( java.util.function.ToLongFunction< PN > ) n -> n.id(), "<u8" )
+					.add( "outline", ( ToMaybeDoubleArrayFunction< PN > ) n -> new MaybeDoubleArray( n.points() ) )
+					.write( n5, null, 0 );
+		}
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setGeffAxes( xyAxes() );
+		metadata.setNodePropsMetadata( Map.of( "outline", new PropMetadata( "outline", "float64", true, null, null, null ) ) );
+		metadata.setPolygon( "outline" );
+		GeffMetadata.writeToZarr( metadata, path );
+		try (N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			final Loaded loaded = new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "2D array" ) );
+		}
+	}
+
+	@Test
+	@DisplayName( "Non-finite polygon points throw" )
+	void testPolygonNonFinite( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		final List< PN > nodes = List.of( new PN( 0, new double[] { 0, 0, 1, 0, 1, Double.NaN } ) );
+		final Loaded loaded = writeAndLoadPolygon( dir, "nan-polygon.zarr", nodes, xyAxes(), 2 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validatePolygon( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "finite" ) );
 	}
 }
