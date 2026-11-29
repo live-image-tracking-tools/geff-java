@@ -1,0 +1,154 @@
+package org.litt.geff.tutorial;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.apache.commons.io.FileUtils;
+import org.janelia.saalfeldlab.n5.N5Reader;
+import org.janelia.saalfeldlab.n5.N5Writer;
+import org.litt.geff.GeffException;
+import org.litt.geff.GeffMetadata;
+import org.litt.geff.PropMetadata;
+import org.litt.geff.io.GeffPropertyWriter;
+import org.litt.geff.io.IoUtils;
+import org.litt.geff.props.ElementType;
+import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.GeffProperty;
+
+import net.imglib2.type.numeric.real.DoubleType;
+
+/**
+ * Tutorial step 1: save and read back the minimal graph.
+ */
+public class Tutorial01MinimalGraph
+{
+
+	static final Path tutorialDir = Path.of( "samples/tutorial" );
+
+	/** The client's data model: just a point with an id and 2 coordinates. */
+	record Point( long id, double x, double y )
+	{}
+
+	public static final void main( final String[] args ) throws IOException, GeffException
+	{
+		final Path path = tutorialDir.resolve( "minimal.zarr" );
+
+		// Delete any previous run's output.
+		FileUtils.deleteDirectory( path.toFile() );
+
+		// ------------------------------------------------------------------------
+		// Our data: 3 points: id (int), x (double), y (double)
+		// ------------------------------------------------------------------------
+		final List< Point > points = List.of(
+				new Point( 0, 1., 2. ),
+				new Point( 1, 4., 5. ),
+				new Point( 2, 7., 8. ) );
+
+		// ------------------------------------------------------------------------
+		// Write the graph to a Zarr container.
+		// ------------------------------------------------------------------------
+		try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
+		{
+			/*
+			 * We will use a GeffPropertyWriter. It needs to know what to write,
+			 * and how to serialize it. First, what to write is defined the
+			 * collection of objects, and by the type of graph objects (nodes or
+			 * edges).
+			 * 
+			 * How to serialize the objects is defined by a set of accessors.
+			 * The accessors are functions that take an object and return a
+			 * value. The writer will call the accessors for each object, and
+			 * write the returned values as properties.
+			 */
+			new GeffPropertyWriter<>( points, ElementType.NODE )
+					.id( Point::id ) // mandatory: the node ids
+					.add( "x", Point::x ) // scalar property
+					.add( "y", Point::y ) // scalar property
+					.write( n5 ); // Perform the write.
+		}
+
+		/*
+		 * The writer writes property datasets only. Graph-level metadata (geff
+		 * version, directed, ...) is written separately. The property metadata
+		 * is what a reader uses to discover the properties, so it must list "x"
+		 * and "y" with their Zarr dtype.
+		 */
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setNodePropsMetadata( Map.of(
+				"x", new PropMetadata( "x", "float64", false, null, null, null ),
+				"y", new PropMetadata( "y", "float64", false, null, null, null ) ) );
+		GeffMetadata.writeToZarr( metadata, path.toString() );
+
+		// ------------------------------------------------------------------------
+		// Read the graph back.
+		// ------------------------------------------------------------------------
+		try (N5Reader n5 = IoUtils.openZarrReader( path.toString() ))
+		{
+			final GeffMetadata readMetadata = GeffMetadata.readFromZarr( path.toString() );
+			System.out.println( "GEFF version: " + readMetadata.getGeffVersion() );
+			System.out.println( "Directed graph? " + readMetadata.isDirected() );
+
+			// Properties are discovered from the metadata we just wrote.
+			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final Set< String > keys = props.properties().keySet();
+			System.out.println( "Number of properties (id excluded): " + keys.size() );
+			System.out.println( "\nProperties (id excluded):" );
+			for ( final String key : keys )
+			{
+				final GeffProperty< Object > p = props.property( key );
+				System.out.println( " - property: " + key );
+				System.out.println( "     - identifier: " + p.identifier() );
+				// Note that the our double property is read back as DoubleType,
+				// the imglib2 type that matches the Zarr dtype:
+				System.out.println( "     - type: " + p.type().getClass() );
+				// We did not write any "missing" array, so the property is not
+				// optional.
+				System.out.println( "     - optional? " + p.isOptional() );
+				// Scalar properties are fixed-length.
+				System.out.println( "     - varlength? " + p.isVarlength() );
+				// The number of elements is the number of nodes in the graph.
+				System.out.println( "     - numElements: " + p.numElements() );
+				// For scalar properties, numDimensions() is 0.
+				System.out.println( "     - numDimensions: " + p.numDimensions() );
+			}
+			System.out.println( "\nThe id property:" );
+			final GeffProperty< ? > idProp = props.id();
+			System.out.println( "     - identifier: " + idProp.identifier() );
+			/*
+			 * Since the id of our Point was a long, it is saved as a '<u8'
+			 * (uint64) and deserialized as an imglib2 UnsignedLongType.
+			 */
+			System.out.println( "     - type: " + idProp.type().getClass() );
+			System.out.println( "     - optional? " + idProp.isOptional() );
+			System.out.println( "     - varlength? " + idProp.isVarlength() );
+			System.out.println( "     - numElements: " + idProp.numElements() );
+			System.out.println( "     - numDimensions: " + idProp.numDimensions() );
+
+			System.out.println( "\nIterating over all values" );
+			// The properties were written as float64: cast once to the
+			// imglib2 type that matches the Zarr dtype.
+			@SuppressWarnings( "unchecked" )
+			final GeffProperty< DoubleType > x = ( GeffProperty< DoubleType > ) props.properties().get( "x" );
+			@SuppressWarnings( "unchecked" )
+			final GeffProperty< DoubleType > y = ( GeffProperty< DoubleType > ) props.properties().get( "y" );
+			for ( int i = 0; i < props.numElements(); i++ )
+			{
+				/*
+				 * The index of the current element is common to all properties.
+				 * Setting it will change the content of the the content of the
+				 * values returned by getAt() for all properties, so we just
+				 * move the index once.
+				 */
+				props.elementIndex().set( i );
+				// Now all prop values are available for the current element.
+				System.out.println( " - point "
+						+ props.id().getAt().getInteger()
+						+ ": x=" + x.getAt().get()
+						+ ", y=" + y.getAt().get() );
+			}
+		}
+	}
+}
