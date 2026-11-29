@@ -28,6 +28,7 @@
  */
 package org.litt.geff;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -385,5 +386,66 @@ public class GeffMetadataRoundTripTest
 		noAxes.validate(); // no axes declared: skipped silently
 		noAxes.setGeffAxes( List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ) );
 		assertThrows( IllegalArgumentException.class, () -> GeffMetadata.writeToZarr( noAxes, path ), "write must reject vertex_axes naming an undeclared axis" );
+	}
+
+	@Test
+	@DisplayName( "Mesh vertex_axes resolution: explicit list, default spatial order, permutation" )
+	void testMeshVertexAxesResolution()
+	{
+		// No mesh: empty resolution.
+		final GeffMetadata noMesh = new GeffMetadata( "1.3", false );
+		assertEquals( List.of(), noMesh.getMeshVertexAxes() );
+		assertNull( noMesh.getMeshVertexColumnPermutation() );
+
+		final List< GeffAxis > axes = List.of(
+				GeffAxis.createTimeAxis( "t", GeffAxis.UNIT_SECOND ),
+				GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "y", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "z", GeffAxis.UNIT_MICROMETER ) );
+		final Map< String, PropMetadata > props = Map.of(
+				"mesh_vertices", new PropMetadata( "mesh_vertices", "float32", true, null, null, null ),
+				"mesh_triangles", new PropMetadata( "mesh_triangles", "int64", true, null, null, null ) );
+
+		// Default: the spatial axes in declaration order; permutation is identity.
+		final GeffMetadata implicit = new GeffMetadata( "1.3", false );
+		implicit.setGeffAxes( axes );
+		implicit.setNodePropsMetadata( props );
+		implicit.setMesh( new MeshMetadata( "mesh_vertices", "mesh_triangles" ) );
+		assertEquals( List.of( "x", "y", "z" ), implicit.getMeshVertexAxes() );
+		assertArrayEquals( new int[] { 0, 1, 2 }, implicit.getMeshVertexColumnPermutation() );
+
+		// Explicit vertex_axes reordering the columns.
+		final MeshMetadata mesh = new MeshMetadata( "mesh_vertices", "mesh_triangles" );
+		mesh.setVertexAxes( List.of( "y", "x", "z" ) );
+		implicit.setMesh( mesh );
+		assertEquals( List.of( "y", "x", "z" ), implicit.getMeshVertexAxes() );
+		assertArrayEquals( new int[] { 1, 0, 2 }, implicit.getMeshVertexColumnPermutation() );
+
+		// No axes declared: the explicit list is the only order information.
+		final GeffMetadata noAxes = new GeffMetadata( "1.3", false );
+		noAxes.setNodePropsMetadata( props );
+		noAxes.setMesh( mesh );
+		assertEquals( List.of( "y", "x", "z" ), noAxes.getMeshVertexAxes() );
+		assertNull( noAxes.getMeshVertexColumnPermutation() );
+	}
+
+	@Test
+	@DisplayName( "Mesh vertex_axes must have one entry per spatial axis" )
+	void testMeshVertexAxesLength()
+	{
+		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
+		metadata.setGeffAxes( List.of(
+				GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "y", GeffAxis.UNIT_MICROMETER ),
+				GeffAxis.createSpaceAxis( "z", GeffAxis.UNIT_MICROMETER ) ) );
+		metadata.setNodePropsMetadata( Map.of(
+				"mesh_vertices", new PropMetadata( "mesh_vertices", "float32", true, null, null, null ),
+				"mesh_triangles", new PropMetadata( "mesh_triangles", "int64", true, null, null, null ) ) );
+
+		final MeshMetadata mesh = new MeshMetadata( "mesh_vertices", "mesh_triangles" );
+		mesh.setVertexAxes( List.of( "x", "y" ) );
+		metadata.setMesh( mesh );
+		assertThrows( IllegalArgumentException.class, metadata::validate,
+				"vertex_axes must name one axis per spatial axis" );
 	}
 }

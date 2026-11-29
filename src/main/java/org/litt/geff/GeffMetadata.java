@@ -444,7 +444,13 @@ public class GeffMetadata
 
 		if ( mesh.getVertexAxes() == null || geffAxes == null )
 			return;
-		for ( final String axisName : mesh.getVertexAxes() )
+		final List< String > vertexAxes = mesh.getVertexAxes();
+		// The vertices and vertex_normals arrays have one column per spatial
+		// axis; the vertex_axes list must name them all.
+		final String[] spatialAxes = getAxisNamesByType( GeffAxis.TYPE_SPACE );
+		if ( vertexAxes.size() != spatialAxes.length )
+			throw new IllegalArgumentException( "Mesh vertex_axes " + vertexAxes + " must name one axis per spatial axis " + Arrays.asList( spatialAxes ) );
+		for ( final String axisName : vertexAxes )
 			checkMeshVertexAxis( axisName );
 	}
 
@@ -718,6 +724,74 @@ public class GeffMetadata
 		return geffAxes.stream()
 				.map( GeffAxis::getName )
 				.toArray( String[]::new );
+	}
+
+	/**
+	 * Returns the names of the axes that give the columns of the mesh
+	 * vertices (and vertex normals) arrays, in the order they appear in the
+	 * arrays. This is the {@code vertex_axes} list of the
+	 * {@link MeshMetadata} when it is specified; otherwise the default of the
+	 * mesh specification applies: the spatial-type axes, in the order they
+	 * are declared in {@link #getGeffAxes()}. Returns an empty list when
+	 * there is no mesh metadata, or when no axes are declared and
+	 * {@code vertex_axes} is unspecified.
+	 *
+	 * @return the axis names, never {@code null}.
+	 */
+	public List< String > getMeshVertexAxes()
+	{
+		if ( mesh == null )
+			return List.of();
+		if ( mesh.getVertexAxes() != null )
+			return mesh.getVertexAxes();
+		return List.of( getAxisNamesByType( GeffAxis.TYPE_SPACE ) );
+	}
+
+	/**
+	 * Returns the permutation that maps the columns of the mesh vertices (and
+	 * vertex normals) arrays to the canonical spatial-axis order: for the i-th
+	 * spatial axis in {@link #getGeffAxes()} declaration order, the returned
+	 * array holds the index of the array column that stores that axis. So to
+	 * read the value of vertex {@code v} along the i-th spatial axis, take the
+	 * array element at flat position {@code v * ndim +
+	 * permutation[i]}. The permutation is the identity when the mesh specifies
+	 * no {@code vertex_axes}, since the columns then follow the spatial-axis
+	 * order.
+	 * <p>
+	 * For instance (because with permutations it's complicated), with axes
+	 * declared as {@code t, x, y, z}, the canonical spatial order is
+	 * {@code x, y, z}. If the mesh specifies {@code vertex_axes = [y, x, z]},
+	 * then column 0 of the arrays holds the y coordinates, column 1 the x
+	 * coordinates and column 2 the z coordinates. The permutation is built
+	 * column-by-column for the canonical order: {@code x} is in column 1, so
+	 * {@code permutation[0] =
+	 * 1}; {@code y} is in column 0, so {@code permutation[1] = 0}; {@code z} is
+	 * in column 2, so {@code permutation[2] = 2}. The permutation is
+	 * {@code [1, 0, 2]}, and the x coordinate of vertex {@code v} is read at
+	 * flat position {@code v * 3 + 1}.
+	 * <p>
+	 * Returns {@code null} when there is no mesh metadata, or when no axes are
+	 * declared (the canonical order is then undefined; the {@code vertex_axes}
+	 * list, if any, is the only order information available).
+	 *
+	 * @return the permutation array, or {@code null}.
+	 */
+	public int[] getMeshVertexColumnPermutation()
+	{
+		if ( mesh == null || geffAxes == null )
+			return null;
+
+		final List< String > vertexAxes = getMeshVertexAxes();
+		final String[] spatialAxes = getAxisNamesByType( GeffAxis.TYPE_SPACE );
+		final int[] permutation = new int[ spatialAxes.length ];
+		for ( int i = 0; i < spatialAxes.length; i++ )
+		{
+			final int column = vertexAxes.indexOf( spatialAxes[ i ] );
+			if ( column < 0 )
+				throw new IllegalArgumentException( "Mesh vertex_axes " + vertexAxes + " do not cover the spatial axis " + spatialAxes[ i ] );
+			permutation[ i ] = column;
+		}
+		return permutation;
 	}
 
 	/**
