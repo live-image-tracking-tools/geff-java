@@ -37,9 +37,9 @@ public final class GeffValidator
 	 * the geff mesh specification:
 	 * <ul>
 	 * <li>the graph must declare exactly 3 spatial axes;</li>
-	 * <li>the mesh properties must be variable-length properties, and the ones
-	 * referenced by the mesh metadata must be present in the loaded
-	 * properties;</li>
+	 * <li>the mesh properties referenced by the mesh metadata must be present
+	 * in the loaded properties, either as var-length or as fixed-length
+	 * properties (both storage modes present the same per-element view);</li>
 	 * <li>the triangles, vertex normals and triangle normals properties must be
 	 * missing for exactly the elements for which the vertices property is
 	 * missing (the vertices missing mask is the canonical one);</li>
@@ -104,14 +104,14 @@ public final class GeffValidator
 				? null
 				: requireProperty( properties, "mesh triangle_normals", mesh.getTriangleNormals() );
 
-		requireVarLength( "vertices", vertices );
-		requireVarLength( "triangles", triangles );
-		if ( vertexNormals != null )
-			requireVarLength( "vertex_normals", vertexNormals );
-		if ( triangleNormals != null )
-			requireVarLength( "triangle_normals", triangleNormals );
-
 		/*
+		 * The mesh properties may be stored either as var-length or as
+		 * fixed-length properties: both present the same per-element view of
+		 * their values, with the coordinate columns in dimension 0 and the
+		 * vertices (or triangles) in dimension 1. The checks below work for
+		 * both, and geff-python does not distinguish the two storage modes
+		 * either.
+		 *
 		 * The vertices missing mask is the canonical one: the triangles and
 		 * vertex normals properties must be missing for exactly the elements
 		 * for which the vertices are, and the triangle normals for exactly the
@@ -242,12 +242,6 @@ public final class GeffValidator
 		if ( property == null )
 			throw new IllegalArgumentException( "The " + role + " property " + identifier + " is not present in the loaded properties." );
 		return property;
-	}
-
-	private static void requireVarLength( final String role, final GeffProperty< ? > property )
-	{
-		if ( !property.isVarlength() )
-			throw new IllegalArgumentException( "The mesh " + role + " property " + property.identifier() + " must be a variable-length property." );
 	}
 
 	private static void positionAt( final long i, final GeffProperty< ? >... properties )
