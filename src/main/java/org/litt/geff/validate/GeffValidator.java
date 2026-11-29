@@ -20,6 +20,11 @@ import net.imglib2.type.numeric.RealType;
  * checked by {@link GeffMetadata#validate()}; this class checks the actual
  * property values. All checks throw an {@link IllegalArgumentException} with a
  * message naming the offending element.
+ * <p>
+ * The ellipsoid property is deliberately not validated for now: the reference
+ * implementation (geff-python) has a dimension-check quirk that rejects 3D
+ * covariance matrices of shape (N, 3, 3), which we do not want to reproduce
+ * until it is clarified upstream.
  */
 public final class GeffValidator
 {
@@ -70,14 +75,14 @@ public final class GeffValidator
 		if ( spatialAxes.length != 3 )
 			throw new IllegalArgumentException( "Must define exactly 3 space axes in order to have mesh data, got " + spatialAxes.length );
 
-		final GeffProperty< ? > vertices = requireProperty( properties, "vertices", mesh.getVertices() );
-		final GeffProperty< ? > triangles = requireProperty( properties, "triangles", mesh.getTriangles() );
+		final GeffProperty< ? > vertices = requireProperty( properties, "mesh vertices", mesh.getVertices() );
+		final GeffProperty< ? > triangles = requireProperty( properties, "mesh triangles", mesh.getTriangles() );
 		final GeffProperty< ? > vertexNormals = mesh.getVertexNormals() == null
 				? null
-				: requireProperty( properties, "vertex_normals", mesh.getVertexNormals() );
+				: requireProperty( properties, "mesh vertex_normals", mesh.getVertexNormals() );
 		final GeffProperty< ? > triangleNormals = mesh.getTriangleNormals() == null
 				? null
-				: requireProperty( properties, "triangle_normals", mesh.getTriangleNormals() );
+				: requireProperty( properties, "mesh triangle_normals", mesh.getTriangleNormals() );
 
 		requireVarLength( "vertices", vertices );
 		requireVarLength( "triangles", triangles );
@@ -116,11 +121,106 @@ public final class GeffValidator
 		}
 	}
 
+	/**
+	 * Validates the sphere data of a loaded geff graph, mirroring geff-python's
+	 * {@code validate_sphere}: the radius property must hold a single scalar
+	 * per element (for a fixed-length property), and radii must be
+	 * non-negative. Missing radii are skipped.
+	 *
+	 * @param metadata
+	 *            the geff metadata of the graph, carrying the {@code sphere}
+	 *            specification
+	 * @param properties
+	 *            the loaded node properties of the graph, e.g. from
+	 *            {@link org.litt.geff.io.IoUtils#loadProperties}
+	 * @throws IllegalArgumentException
+	 *             if a check fails.
+	 */
+	public static void validateSphere( final GeffMetadata metadata, final GeffProperties properties )
+	{
+		final String identifier = metadata.getSphere();
+		if ( identifier == null )
+			return;
+
+		final GeffProperty< ? > radius = requireProperty( properties, "sphere", identifier );
+		if ( !radius.isVarlength() && radius.numDimensions() != 0 )
+			throw new IllegalArgumentException( "Sphere radius values must be a single scalar per element, got a property with " + radius.numDimensions() + " dimensions." );
+
+		final long n = radius.numElements();
+		for ( long i = 0; i < n; i++ )
+		{
+			radius.elementIndex().set( i );
+			if ( radius.isMissing() )
+				continue;
+			final RandomAccessibleInterval< ? > values = radius.values();
+			if ( values.numDimensions() == 0 )
+			{
+				// imglib2 cursors do not support 0-dim intervals.
+				if ( realAt( values ).getRealDouble() < 0 )
+					throw new IllegalArgumentException( "Sphere radius values must be non-negative at element index " + i );
+			}
+			else
+			{
+				final Cursor< ? extends RealType< ? > > cursor = realCursor( values );
+				while ( cursor.hasNext() )
+				{
+					if ( cursor.next().getRealDouble() < 0 )
+						throw new IllegalArgumentException( "Sphere radius values must be non-negative at element index " + i );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Validates the polygon data of a loaded geff graph, mirroring
+	 * geff-python's {@code validate_polygon}: the graph must declare at least
+	 * one spatial axis, and per present element the points must be a 2D array
+	 * whose column count matches the number of spatial axes, with at least 3
+	 * points and finite values. Missing entries are skipped.
+	 *
+	 * @param metadata
+	 *            the geff metadata of the graph, carrying the {@code polygon}
+	 *            specification
+	 * @param properties
+	 *            the loaded node properties of the graph, e.g. from
+	 *            {@link org.litt.geff.io.IoUtils#loadProperties}
+	 * @throws IllegalArgumentException
+	 *             if a check fails.
+	 */
+	public static void validatePolygon( final GeffMetadata metadata, final GeffProperties properties )
+	{
+		final String identifier = metadata.getPolygon();
+		if ( identifier == null )
+			return;
+
+		final String[] spatialAxes = metadata.getAxisNamesByType( GeffAxis.TYPE_SPACE );
+		if ( spatialAxes.length == 0 )
+			throw new IllegalArgumentException( "Must define space axes in order to have polygon data." );
+
+		final GeffProperty< ? > polygon = requireProperty( properties, "polygon", identifier );
+		final long n = polygon.numElements();
+		for ( long i = 0; i < n; i++ )
+		{
+			polygon.elementIndex().set( i );
+			if ( polygon.isMissing() )
+				continue;
+			final RandomAccessibleInterval< ? > values = polygon.values();
+			if ( values.numDimensions() != 2 )
+				throw new IllegalArgumentException( "Polygon points must be a 2D array, got " + values.numDimensions() + " dimensions at element index " + i );
+			if ( values.dimension( 0 ) != spatialAxes.length )
+				throw new IllegalArgumentException( "Polygon points must have " + spatialAxes.length + " spatial dimensions, got "
+						+ values.dimension( 0 ) + " at element index " + i );
+			if ( values.dimension( 1 ) < 3 )
+				throw new IllegalArgumentException( "Polygon must have at least 3 points, got " + values.dimension( 1 ) + " at element index " + i );
+			checkFinite( values, "Polygon points", i );
+		}
+	}
+
 	private static GeffProperty< ? > requireProperty( final GeffProperties properties, final String role, final String identifier )
 	{
 		final GeffProperty< ? > property = properties.properties().get( identifier );
 		if ( property == null )
-			throw new IllegalArgumentException( "The mesh " + role + " property " + identifier + " is not present in the loaded properties." );
+			throw new IllegalArgumentException( "The " + role + " property " + identifier + " is not present in the loaded properties." );
 		return property;
 	}
 
@@ -159,11 +259,9 @@ public final class GeffValidator
 	{
 		final RandomAccessibleInterval< ? > values = vertices.values();
 		if ( values.dimension( 0 ) != 3 )
-			throw new IllegalArgumentException( "Mesh vertices must be a 2D array with 3 columns, got "
-					+ values.dimension( 0 ) + " columns at element index " + i );
+			throw new IllegalArgumentException( "Mesh vertices must be a 2D array with 3 columns, got " + values.dimension( 0 ) + " columns at element index " + i );
 		if ( values.dimension( 1 ) < 3 )
-			throw new IllegalArgumentException( "Mesh must have at least 3 vertices, got " + values.dimension( 1 )
-					+ " at element index " + i );
+			throw new IllegalArgumentException( "Mesh must have at least 3 vertices, got " + values.dimension( 1 ) + " at element index " + i );
 		checkFinite( values, "Mesh vertices", i );
 	}
 
@@ -171,13 +269,11 @@ public final class GeffValidator
 	{
 		final RandomAccessibleInterval< ? > values = triangles.values();
 		if ( values.dimension( 0 ) != 3 )
-			throw new IllegalArgumentException( "Mesh triangles must be a 2D array with 3 columns, got "
-					+ values.dimension( 0 ) + " columns at element index " + i );
+			throw new IllegalArgumentException( "Mesh triangles must be a 2D array with 3 columns, got " + values.dimension( 0 ) + " columns at element index " + i );
 		if ( values.dimension( 1 ) < 1 )
 			throw new IllegalArgumentException( "Mesh must have at least 1 triangle, got 0 at element index " + i );
 		if ( !( triangles.type() instanceof IntegerType ) )
-			throw new IllegalArgumentException( "Mesh triangle indices must be integers, got "
-					+ triangles.type().getClass().getSimpleName() + " at element index " + i );
+			throw new IllegalArgumentException( "Mesh triangle indices must be integers, got " + triangles.type().getClass().getSimpleName() + " at element index " + i );
 
 		/*
 		 * Index bounds. The indices are imglib2 integer types, so they are
@@ -187,8 +283,7 @@ public final class GeffValidator
 		while ( cursor.hasNext() )
 		{
 			if ( cursor.next().getRealDouble() >= numVertices )
-				throw new IllegalArgumentException( "Mesh triangle indices must be in the range [0, " + numVertices
-						+ ") at element index " + i );
+				throw new IllegalArgumentException( "Mesh triangle indices must be in the range [0, " + numVertices + ") at element index " + i );
 		}
 
 		/*
