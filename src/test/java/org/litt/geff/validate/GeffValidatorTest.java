@@ -15,11 +15,8 @@ import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.saalfeldlab.n5.imglib2.N5Utils;
 import org.junit.jupiter.api.DisplayName;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import net.imglib2.img.array.ArrayImgs;
 import org.litt.geff.GeffAxis;
 import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
@@ -37,6 +34,8 @@ import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Maybe;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
 import org.litt.geff.props.Maybe.MaybeLongArray;
+
+import net.imglib2.img.array.ArrayImgs;
 
 /**
  * Tests for {@link GeffValidator#validateMesh}: valid meshes pass, and each of
@@ -267,8 +266,7 @@ public class GeffValidatorTest
 	@DisplayName( "Zero triangles throws" )
 	void testZeroTriangles( @TempDir final Path dir ) throws IOException, GeffException
 	{
-		final List< MN > nodes = List.of(
-				mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] {}, null, null ) );
+		final List< MN > nodes = List.of( mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] {}, null, null ) );
 		final Loaded loaded = writeAndLoad( dir, "notris.zarr", nodes, false, null, 3 );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "at least 1 triangle" ) );
 	}
@@ -278,9 +276,20 @@ public class GeffValidatorTest
 	void testOutOfBoundsIndex( @TempDir final Path dir ) throws IOException, GeffException
 	{
 		// 3 vertices, but a triangle referencing vertex 5.
-		final List< MN > nodes = List.of(
-				mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, 1, 5 }, null, null ) );
+		final List< MN > nodes = List.of( mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, 1, 5 }, null, null ) );
 		final Loaded loaded = writeAndLoad( dir, "oob.zarr", nodes, false, null, 3 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "[0, 3)" ) );
+	}
+
+	@Test
+	@DisplayName( "Negative triangle indices throw" )
+	void testNegativeIndex( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// 3 vertices, but a triangle referencing vertex -1. The triangles are
+		// stored with the signed int64 dtype the mesh specification mandates,
+		// so a corrupt file can hold negative indices.
+		final List< MN > nodes = List.of( mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, -1, 2 }, null, null ) );
+		final Loaded loaded = writeAndLoad( dir, "negative.zarr", nodes, false, null, 3 );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "[0, 3)" ) );
 	}
 

@@ -290,13 +290,16 @@ public final class GeffValidator
 			throw new IllegalArgumentException( "Mesh triangle indices must be integers, got " + triangles.type().getClass().getSimpleName() + " at element index " + i );
 
 		/*
-		 * Index bounds. The indices are imglib2 integer types, so they are
-		 * non-negative already; only the upper bound needs checking.
+		 * Index bounds. The triangle indices may be stored with signed
+		 * integer types (the mesh specification mandates int64), so negative
+		 * values are possible in a corrupt file: check the full range, not
+		 * only the upper bound.
 		 */
 		final Cursor< ? extends RealType< ? > > cursor = realCursor( values );
 		while ( cursor.hasNext() )
 		{
-			if ( cursor.next().getRealDouble() >= numVertices )
+			final double index = cursor.next().getRealDouble();
+			if ( index < 0 || index >= numVertices )
 				throw new IllegalArgumentException( "Mesh triangle indices must be in the range [0, " + numVertices + ") at element index " + i );
 		}
 
