@@ -3,7 +3,9 @@ package org.litt.geff.io;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
@@ -15,7 +17,9 @@ import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.saalfeldlab.n5.RawCompression;
 import org.janelia.saalfeldlab.n5.imglib2.N5Utils;
 import org.janelia.saalfeldlab.n5.zarr.DType;
+import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
+import org.litt.geff.PropMetadata;
 import org.litt.geff.io.IoUtils.DatasetPaths;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
@@ -539,6 +543,66 @@ public class GeffPropertyWriter<O> {
     private static long maybeLongLength( final MaybeLongArray a )
     {
         return a == null || !a.isPresent() ? 0 : a.get().length;
+    }
+
+    /**
+     * Returns a {@link GeffMetadata.Builder} pre-filled with what this writer
+     * knows about the graph it wrote:
+     * <ul>
+     * <li>the {@code geff_version}, set to {@link GeffMetadata#SPEC_VERSION},
+     * the version of the specification this library implements;</li>
+     * <li>the graph directedness, set to {@code true} by default — amend it
+     * with {@link GeffMetadata.Builder#directed(boolean)} if the graph is
+     * undirected;</li>
+     * <li>the {@code node_props_metadata} (or {@code edge_props_metadata})
+     * manifest built from the registered properties: their identifiers, the
+     * effective {@code dtype} (the requested typestr if any, the default one
+     * otherwise) and their var-length flag;</li>
+     * <li>the {@code mesh} specification registered with {@link #addMesh},
+     * if it was called.</li>
+     * </ul>
+     * The client completes the graph-level settings (axes, units, property
+     * names and descriptions, display hints, ...) on the returned builder and
+     * writes the metadata itself; {@link GeffMetadata.Builder#build()} then
+     * enforces all cross-field consistency checks (e.g. the mesh
+     * specification against the manifest and the axes). This writer never
+     * writes geff metadata itself.
+     * <p>
+     * The manifest is derived from the registered properties, so the entries
+     * cannot drift from the datasets this writer writes. Property metadata
+     * that only the client knows (units, human names, descriptions) is left
+     * unset; set it on the returned {@link PropMetadata} objects before
+     * {@link GeffMetadata.Builder#build()} if needed.
+     *
+     * @return the pre-filled {@link GeffMetadata.Builder}.
+     * @throws IllegalStateException
+     *             if no id property was set.
+     */
+    public GeffMetadata.Builder newMetadataBuilder()
+    {
+        if ( id == null )
+            throw new IllegalStateException( "No id property set" );
+
+        final GeffMetadata.Builder builder = GeffMetadata.builder( GeffMetadata.SPEC_VERSION, true );
+
+        final Map< String, PropMetadata > manifest = new LinkedHashMap<>();
+        for ( int i = 0; i < props.size(); i++ )
+        {
+            final GeffProperty< ? > prop = props.get( i );
+            final DType dType = propsDTypes.get( i ) != null
+                    ? propsDTypes.get( i )
+                    : IoUtils.defaultDType( Cast.unchecked( prop.type() ) );
+            manifest.put( prop.identifier(), new PropMetadata( prop.identifier(), IoUtils.specDTypeName( dType ), prop.isVarlength(), null, null, null ) );
+        }
+        if ( elementType == ElementType.EDGE )
+            builder.edgeProps( manifest );
+        else
+            builder.nodeProps( manifest );
+
+        if ( meshMetadata != null )
+            builder.mesh( meshMetadata );
+
+        return builder;
     }
 
     /**
