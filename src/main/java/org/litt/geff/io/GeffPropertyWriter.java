@@ -433,7 +433,7 @@ public class GeffPropertyWriter<O> {
 	 * reference arrays).
 	 * <p>
 	 * Example:
-	 * 
+	 *
 	 * <pre>{@code
 	 * GeffPropertyWriter< Spot > writer = new GeffPropertyWriter<>( spots, NODE ).id( Spot::id, "<u8" );
 	 * MeshMetadata mesh = writer.addMesh( Spot::meshVertices, Spot::meshTriangles, Spot::meshVertexNormals, null );
@@ -463,6 +463,8 @@ public class GeffPropertyWriter<O> {
             final ToMaybeFloatArrayFunction<O> vertexNormals,
             final ToMaybeFloatArrayFunction<O> triangleNormals )
     {
+		if ( elementType == ElementType.EDGE )
+			throw new IllegalArgumentException( "Meshes are node properties: a mesh cannot be registered on an edge writer." );
         if ( vertices == null )
             throw new IllegalArgumentException( "The mesh vertices accessor must not be null." );
         if ( triangles == null )
