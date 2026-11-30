@@ -40,6 +40,7 @@ import java.util.regex.Pattern;
 
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.N5Writer;
+import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.scijava.util.VersionUtils;
 import org.slf4j.Logger;
@@ -1339,6 +1340,39 @@ public class GeffMetadata
 		public Builder relatedObjects( final RelatedObjects relatedObjects )
 		{
 			this.relatedObjects = relatedObjects;
+			return this;
+		}
+
+		/**
+		 * Fills this builder with what the specified
+		 * {@link GeffPropertyWriter} knows about the graph it wrote: the
+		 * property manifest for the writer's element type
+		 * ({@code node_props_metadata} or {@code edge_props_metadata}) and
+		 * the mesh specification if one was registered with
+		 * {@link GeffPropertyWriter#addMesh}. Graph-level settings already
+		 * set on this builder ({@code geff_version}, directedness, axes,
+		 * ...) are left untouched, so several writers — e.g. the node
+		 * writer and the edge writer of the same graph — can be composed
+		 * onto the same builder:
+		 *
+		 * <pre>{@code
+		 * GeffMetadata metadata = GeffMetadata.builder()
+		 *         .directed( false )
+		 *         .fillFrom( nodeWriter )
+		 *         .fillFrom( edgeWriter )
+		 *         .build();
+		 * }</pre>
+		 *
+		 * @param writer
+		 *            the {@link GeffPropertyWriter} to fill from; the
+		 *            manifest it holds replaces the one this builder holds
+		 *            for its element type.
+		 * @return this builder, for chaining.
+		 * @see GeffPropertyWriter#newMetadataBuilder()
+		 */
+		public Builder fillFrom( final GeffPropertyWriter< ? > writer )
+		{
+			writer.newMetadataBuilder( this );
 			return this;
 		}
 
