@@ -63,25 +63,35 @@ public class Tutorial01MinimalGraph
 		writer.id( Point::id ) // mandatory: the node ids
 				.add( "x", Point::x ) // scalar property
 				.add( "y", Point::y ); // scalar property
-		try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
-		{
-			writer.write( n5 ); // Perform the write.
-		}
-
 		/*
-		 * The writer writes property datasets only. Graph-level metadata (geff
-		 * version, directed, ...) is written separately. But the writer knows
-		 * everything needed for the property manifest, so it can pre-fill a
-		 * metadata builder for you: the geff_version (the version of the GEFF
-		 * specification this library implements), the graph directedness
-		 * (directed by default, for us it is undirected, so we amend it), and
-		 * the property manifest derived from the properties we just registered,
-		 * with their effective dtype.
+		 * The writer writes property datasets. Graph-level metadata (geff
+		 * version, directed, ...) is written separately — but the writer
+		 * knows everything needed for the property manifest, so it can
+		 * pre-fill a metadata builder for you: the geff_version (the version
+		 * of the GEFF specification this library implements), the graph
+		 * directedness (directed by default, for us it is undirected, so we
+		 * amend it), and the property manifest derived from the properties we
+		 * just registered, with their effective dtype.
+		 *
+		 * We build the metadata before opening the container, so that both
+		 * writes happen in a single try-with-resources block below.
 		 */
 		final GeffMetadata metadata = writer.newMetadataBuilder()
 				.directed( false )
 				.build();
-		GeffMetadata.writeToZarr( metadata, path.toString() );
+
+		/*
+		 * Write everything over the same container: the property datasets
+		 * first, then the metadata. Note that the metadata is what a reader
+		 * uses to discover the properties, so it must be written before any
+		 * reader opens the container (readers cache the attributes at open
+		 * time).
+		 */
+		try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
+		{
+			writer.write( n5 ); // Perform the write of the property datasets.
+			metadata.write( n5 ); // Write the geff attribute over the same container.
+		}
 
 		// ------------------------------------------------------------------------
 		// Read the graph back.

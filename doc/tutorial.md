@@ -46,27 +46,38 @@ public static final void main( final String[] args ) throws IOException, GeffExc
 	writer.id( Point::id ) // mandatory: the node ids
 			.add( "x", Point::x ) // scalar property
 			.add( "y", Point::y ); // scalar property
-	try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
-	{
-		writer.write( n5 ); // Perform the write.
-	}
 
 	/*
-	 * The writer writes property datasets only. Graph-level metadata (geff
-	 * version, directed, ...) is written separately. But the writer knows
-	 * everything needed for the property manifest, so it can pre-fill a
-	 * metadata builder for you: the geff_version (the version of the GEFF
-	 * specification this library implements), the graph directedness
-	 * (directed by default — our graph is not, so we amend it), and the
-	 * property manifest derived from the properties we just registered,
-	 * with their effective dtype. This removes the risk of the manifest
-	 * silently drifting from the datasets the writer actually wrote.
-	 * build() then enforces all cross-field consistency checks.
+	 * The writer writes property datasets. Graph-level metadata (geff
+	 * version, directed, ...) is written separately — but the writer
+	 * knows everything needed for the property manifest, so it can
+	 * pre-fill a metadata builder for you: the geff_version (the version
+	 * of the GEFF specification this library implements), the graph
+	 * directedness (directed by default — our graph is not, so we amend
+	 * it), and the property manifest derived from the properties we just
+	 * registered, with their effective dtype. This removes the risk of the
+	 * manifest silently drifting from the datasets the writer actually
+	 * wrote. build() then enforces all cross-field consistency checks.
+	 *
+	 * We build the metadata before opening the container, so that both
+	 * writes happen in a single try-with-resources block below.
 	 */
 	final GeffMetadata metadata = writer.newMetadataBuilder()
 			.directed( false )
 			.build();
-	GeffMetadata.writeToZarr( metadata, path.toString() );
+
+	/*
+	 * Write everything over the same container: the property datasets
+	 * first, then the metadata. Note that the metadata is what a reader
+	 * uses to discover the properties, so it must be written before any
+	 * reader opens the container (readers cache the attributes at open
+	 * time).
+	 */
+	try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
+	{
+		writer.write( n5 ); // Perform the write of the property datasets.
+		metadata.write( n5 ); // Write the geff attribute over the same container.
+	}
 
 	// ------------------------------------------------------------------------
 	// Read the graph back.
@@ -221,17 +232,13 @@ The manifest matters more than it looks: **it is what a reader uses to discover 
 
 `build()` then runs all the cross-field consistency checks once — the geff version format, and (once shapes are involved, in later steps) the shape specifications against the manifest and the axes — so the returned `GeffMetadata` is valid by construction. Complete the graph-level settings on the builder before calling it: axes, units, property names and descriptions.
 
-> **Order matters.** The Zarr writer caches the container attributes when
-> it is opened. Write the metadata with `GeffMetadata.writeToZarr`
-> *before* you open the reader you will use to load the properties back,
-> or the reader will see the container as it was before the metadata was
-> written.
+Then write everything over the same container in one block: `writer.write( n5 )` for the property datasets, then `metadata.write( n5 )` for the `geff` attribute — the metadata counterpart of the writer's `write`, taking the same already-open `N5Writer`. (The one-shot `GeffMetadata.writeToZarr( metadata, path )` convenience, which opens and closes its own container, still exists.)
 
-> **Order matters.** The Zarr writer caches the container attributes when
-> it is opened. Write the metadata with `GeffMetadata.writeToZarr`
-> *before* you open the reader you will use to load the properties back,
-> or the reader will see the container as it was before the metadata was
-> written.
+> **Order matters.** The Zarr reader caches the container attributes when
+> it is opened. Write the metadata *before* you open the reader you will
+> use to load the properties back — in the flow above, that happens
+> naturally, since `metadata.write( n5 )` precedes the reader — or the
+> reader will see the container as it was before the metadata was written.
 
 ### Reading back
 

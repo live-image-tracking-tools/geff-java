@@ -972,7 +972,13 @@ public class GeffMetadata
 	}
 
 	/**
-	 * Write metadata to Zarr format at specified path
+	 * Write metadata to Zarr format at specified path.
+	 * <p>
+	 * This is a one-shot convenience that opens and closes its own container,
+	 * to be used in round-trip tests.
+	 *
+	 * @see #write(N5Writer)
+	 * @see #writeToN5(N5Writer, String)
 	 */
 	public static void writeToZarr( final GeffMetadata metadata, final String zarrPath ) throws IOException
 	{
@@ -980,6 +986,30 @@ public class GeffMetadata
 		{
 			metadata.writeToN5( writer, "/" );
 		}
+	}
+
+	/**
+	 * Writes this metadata to an already-open Zarr container, as the {@code
+	 * geff} attribute of the container root. This is the metadata counterpart
+	 * of {@link org.litt.geff.io.GeffPropertyWriter#write(N5Writer)}, so that
+	 * properties and metadata can be written in the same
+	 * try-with-resources block, over the same container:
+	 * <pre>{@code
+	 * try (final N5Writer n5 = IoUtils.createZarrWriter( path )) {
+	 *     writer.write( n5 );    // property datasets
+	 *     metadata.write( n5 );  // geff attribute
+	 * }
+	 * }</pre>
+	 * Note that this writes the container attributes: do not open a reader on
+	 * the same container before this has been called, as it caches the
+	 * attributes at open time.
+	 *
+	 * @param n5
+	 *            the {@code N5Writer}, positioned at the container root.
+	 */
+	public void write( final N5Writer n5 )
+	{
+		writeToN5( n5, "/" );
 	}
 
 	/**
