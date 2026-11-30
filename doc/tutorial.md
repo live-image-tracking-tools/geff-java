@@ -31,36 +31,41 @@ public static final void main( final String[] args ) throws IOException, GeffExc
 	// ------------------------------------------------------------------------
 	// Write the graph to a Zarr container.
 	// ------------------------------------------------------------------------
+	/*
+	 * We will use a GeffPropertyWriter. It needs to know what to write,
+	 * and how to serialize it. First, what to write is defined the
+	 * collection of objects, and by the type of graph objects (nodes or
+	 * edges).
+	 *
+	 * How to serialize the objects is defined by a set of accessors.
+	 * The accessors are functions that take an object and return a
+	 * value. The writer will call the accessors for each object, and
+	 * write the returned values as properties.
+	 */
+	final GeffPropertyWriter< Point > writer = new GeffPropertyWriter<>( points, ElementType.NODE );
+	writer.id( Point::id ) // mandatory: the node ids
+			.add( "x", Point::x ) // scalar property
+			.add( "y", Point::y ); // scalar property
 	try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
 	{
-		/*
-		 * We will use a GeffPropertyWriter. It needs to know what to write,
-		 * and how to serialize it. First, what to write is defined the
-		 * collection of objects, and by the type of graph objects (nodes or
-		 * edges).
-		 * 
-		 * How to serialize the objects is defined by a set of accessors.
-		 * The accessors are functions that take an object and return a
-		 * value. The writer will call the accessors for each object, and
-		 * write the returned values as properties.
-		 */
-		new GeffPropertyWriter<>( points, ElementType.NODE )
-				.id( Point::id ) // mandatory: the node ids
-				.add( "x", Point::x ) // scalar property
-				.add( "y", Point::y ) // scalar property
-				.write( n5 ); // Perform the write.
+		writer.write( n5 ); // Perform the write.
 	}
 
 	/*
 	 * The writer writes property datasets only. Graph-level metadata (geff
-	 * version, directed, ...) is written separately. The property metadata
-	 * is what a reader uses to discover the properties, so it must list "x"
-	 * and "y" with their Zarr dtype.
+	 * version, directed, ...) is written separately. But the writer knows
+	 * everything needed for the property manifest, so it can pre-fill a
+	 * metadata builder for you: the geff_version (the version of the GEFF
+	 * specification this library implements), the graph directedness
+	 * (directed by default — our graph is not, so we amend it), and the
+	 * property manifest derived from the properties we just registered,
+	 * with their effective dtype. This removes the risk of the manifest
+	 * silently drifting from the datasets the writer actually wrote.
+	 * build() then enforces all cross-field consistency checks.
 	 */
-	final GeffMetadata metadata = new GeffMetadata( "1.3", false );
-	metadata.setNodePropsMetadata( Map.of(
-			"x", new PropMetadata( "x", "float64", false, null, null, null ),
-			"y", new PropMetadata( "y", "float64", false, null, null, null ) ) );
+	final GeffMetadata metadata = writer.newMetadataBuilder()
+			.directed( false )
+			.build();
 	GeffMetadata.writeToZarr( metadata, path.toString() );
 
 	// ------------------------------------------------------------------------
@@ -210,9 +215,17 @@ Iterating over all values
 
 ### The metadata
 
-The writer only writes *property datasets*. The graph-level metadata is a separate, small step: a `GeffMetadata` object holding the geff spec version (`"1.3"` here), whether the graph is directed, and the property manifest.
+The writer only writes *property datasets*. The graph-level metadata is a separate, small step — but you don't write the property manifest by hand: `writer.newMetadataBuilder()` returns a `GeffMetadata.Builder` pre-filled with what the writer knows: the `geff_version` (set to `GeffMetadata.SPEC_VERSION`, the version of the specification this library implements), the graph directedness (`true` by default; amend with `.directed( false )` as we do here), and **the property manifest derived from the properties you registered**, with their effective dtype.
 
-The manifest matters more than it looks: **it is what a reader uses to discover the properties**. A geff file whose metadata does not list `x` and `y` will be read back with the ids only, silently. So declare every property you write, with its Zarr dtype (`float64` for Java `double`). You can try it: remove an entry from the manifest and run the program again. The property vanishes from the reader's output even though its dataset is still on disk.
+The manifest matters more than it looks: **it is what a reader uses to discover the properties**. With the manifest built by the writer itself, it cannot drift from the datasets the writer wrote — every registered property is declared, with the right dtype. (Before the builder existed, a geff file whose metadata did not list `x` and `y` was read back with the ids only, silently.)
+
+`build()` then runs all the cross-field consistency checks once — the geff version format, and (once shapes are involved, in later steps) the shape specifications against the manifest and the axes — so the returned `GeffMetadata` is valid by construction. Complete the graph-level settings on the builder before calling it: axes, units, property names and descriptions.
+
+> **Order matters.** The Zarr writer caches the container attributes when
+> it is opened. Write the metadata with `GeffMetadata.writeToZarr`
+> *before* you open the reader you will use to load the properties back,
+> or the reader will see the container as it was before the metadata was
+> written.
 
 > **Order matters.** The Zarr writer caches the container attributes when
 > it is opened. Write the metadata with `GeffMetadata.writeToZarr`
