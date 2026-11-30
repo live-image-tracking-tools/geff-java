@@ -1,5 +1,6 @@
 package org.litt.geff.io;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,12 +25,14 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.props.ElementType;
+import org.litt.geff.props.FunctionTypes;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeFloatArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
 import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.Suppliers;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
 import org.litt.geff.props.Maybe.MaybeFloatArray;
 import org.litt.geff.props.Maybe.MaybeLongArray;
@@ -171,6 +174,85 @@ public class GeffPropertyWriterMetadataBuilderTest
 	{
 		final GeffPropertyWriter< Node > writer = new GeffPropertyWriter<>( List.of(), ElementType.NODE );
 		assertThrows( IllegalStateException.class, writer::newMetadataBuilder );
+	}
+
+	@Test
+	@DisplayName( "fillFrom composes node and edge writers onto one builder, leaving graph-level settings untouched" )
+	void testFillFromComposesWriters()
+	{
+		final GeffPropertyWriter< Node > nodeWriter = new GeffPropertyWriter<>( List.of(
+				new Node( 0, 1., 2., "A", new double[ 0 ] ),
+				new Node( 1, 4., 5., "B", new double[ 0 ] ) ), ElementType.NODE )
+						.id( ( ToLongFunction< Node > ) n -> ( long ) n.id(), "<u8" )
+						.add( "x", Node::x )
+						.add( "y", Node::y );
+
+		record Edge( int source, int target, double weight )
+		{}
+		final GeffPropertyWriter< Edge > edgeWriter = new GeffPropertyWriter<>( List.of(
+				new Edge( 0, 1, 1.5 ) ), ElementType.EDGE )
+						.id( ( FunctionTypes.ToLongArrayFunction< Edge > ) e -> new long[] { e.source(), e.target() }, 2, "<u8" )
+						.add( "weight", Edge::weight );
+
+		final GeffMetadata metadata = GeffMetadata.builder()
+				.directed( false )
+				.axes( new GeffAxis( "x", GeffAxis.TYPE_SPACE, GeffAxis.UNIT_MICROMETER ) )
+				.fillFrom( nodeWriter )
+				.fillFrom( edgeWriter )
+				.build();
+
+		// Graph-level settings set before fillFrom are preserved.
+		assertFalse( metadata.isDirected() );
+		assertEquals( GeffMetadata.SPEC_VERSION, metadata.getGeffVersion() );
+		assertEquals( 1, metadata.getGeffAxes().size() );
+
+		// Both manifests are filled, each in its own map.
+		assertEquals( List.of( "x", "y" ), List.copyOf( metadata.getNodePropsMetadata().keySet() ) );
+		assertEquals( List.of( "weight" ), List.copyOf( metadata.getEdgePropsMetadata().keySet() ) );
+	}
+
+	@Test
+	@DisplayName( "addMesh on an edge writer throws" )
+	void testMeshOnEdgeWriterThrows()
+	{
+		record Edge( int source, int target )
+		{}
+		final GeffPropertyWriter< Edge > writer = new GeffPropertyWriter<>( List.<Edge>of(), ElementType.EDGE )
+				.id( ( FunctionTypes.ToLongArrayFunction< Edge > ) e -> new long[] { e.source(), e.target() }, 2, "<u8" );
+		assertThrows( IllegalArgumentException.class,
+				() -> writer.addMesh( ( ToMaybeFloatArrayFunction< Edge > ) e -> null, ( ToMaybeLongArrayFunction< Edge > ) e -> null ) );
+	}
+
+	@Test
+	@DisplayName( "two-accessor edge id: the [source, target] pair" )
+	void testTwoAccessorEdgeId( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		record Edge( long source, long target, double weight )
+		{}
+		final List< Edge > edges = List.of(
+				new Edge( 0, 1, 1.5 ),
+				new Edge( 1, 2, 2.5 ) );
+		final String path = dir.resolve( "twoid.geff" ).toString();
+		try (final N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			new GeffPropertyWriter<>( edges, ElementType.EDGE )
+					.id( Edge::source, Edge::target, "<u8" )
+					.add( "weight", Edge::weight )
+					.write( n5, null, 0 );
+		}
+
+		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.EDGE );
+			// The id is a fixed-length vector of 2 values per edge.
+			assertEquals( 1, props.id().numDimensions() );
+			assertEquals( 2, props.id().values().dimension( 0 ) );
+			final java.util.function.Supplier< long[] > id = Suppliers.asLongArraySupplier( props.id() );
+			props.elementIndex().set( 0 );
+			assertArrayEquals( new long[] { 0, 1 }, id.get() );
+			props.elementIndex().set( 1 );
+			assertArrayEquals( new long[] { 1, 2 }, id.get() );
+		}
 	}
 
 	@Test
