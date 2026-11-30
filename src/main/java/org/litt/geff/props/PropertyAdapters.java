@@ -84,6 +84,32 @@ public class PropertyAdapters {
         return fixedLengthVector(identifier, UnsignedLongType::new, supplier, length, (type, data, i) -> type.set(data[i]));
     }
 
+    /**
+     * A fixed-length vector of 2 values built from two scalar accessors, e.g.
+     * the {@code [source, target]} pair of node ids that identifies a graph
+     * edge in the GEFF specification. The length is implicitly 2, and the
+     * column order is the one of the accessors.
+     */
+    public static <O> PropertyAdapter<O, UnsignedByteType> wrap(final String identifier, final ToByteFunction<O> source, final ToByteFunction<O> target) {
+        final ToByteArrayFunction<O> pair = o -> new byte[] { source.applyAsByte(o), target.applyAsByte(o) };
+        return wrap(identifier, pair, 2);
+    }
+
+    public static <O> PropertyAdapter<O, UnsignedShortType> wrap(final String identifier, final ToShortFunction<O> source, final ToShortFunction<O> target) {
+        final ToShortArrayFunction<O> pair = o -> new short[] { source.applyAsShort(o), target.applyAsShort(o) };
+        return wrap(identifier, pair, 2);
+    }
+
+    public static <O> PropertyAdapter<O, UnsignedIntType> wrap(final String identifier, final ToIntFunction<O> source, final ToIntFunction<O> target) {
+        final ToIntArrayFunction<O> pair = o -> new int[] { source.applyAsInt(o), target.applyAsInt(o) };
+        return wrap(identifier, pair, 2);
+    }
+
+    public static <O> PropertyAdapter<O, UnsignedLongType> wrap(final String identifier, final ToLongFunction<O> source, final ToLongFunction<O> target) {
+        final ToLongArrayFunction<O> pair = o -> new long[] { source.applyAsLong(o), target.applyAsLong(o) };
+        return wrap(identifier, pair, 2);
+    }
+
     public static <O> PropertyAdapter<O, FloatType> wrap(final String identifier, final ToFloatArrayFunction<O> supplier, final int length) {
         return fixedLengthVector(identifier, FloatType::new, supplier, length, (type, data, i) -> type.set(data[i]));
     }

@@ -210,10 +210,10 @@ public class GeffPropertyWriter<O> {
         elementIndex = new ElementIndex();
     }
 
-    public GeffPropertyWriter<O> id(final ToByteFunction<O> supplier)  {return id(supplier, null);}
-    public GeffPropertyWriter<O> id(final ToShortFunction<O> supplier) {return id(supplier, null);}
-    public GeffPropertyWriter<O> id(final ToIntFunction<O> supplier)   {return id(supplier, null);}
-    public GeffPropertyWriter<O> id(final ToLongFunction<O> supplier)  {return id(supplier, null);}
+    public GeffPropertyWriter<O> id(final ToByteFunction<O> supplier)  {return id(PropertyAdapters.wrap("id", supplier), null);}
+    public GeffPropertyWriter<O> id(final ToShortFunction<O> supplier) {return id(PropertyAdapters.wrap("id", supplier), null);}
+    public GeffPropertyWriter<O> id(final ToIntFunction<O> supplier)   {return id(PropertyAdapters.wrap("id", supplier), null);}
+    public GeffPropertyWriter<O> id(final ToLongFunction<O> supplier)  {return id(PropertyAdapters.wrap("id", supplier), null);}
 
     public GeffPropertyWriter<O> id(final ToByteFunction<O> supplier, final String typestr)  {return id(PropertyAdapters.wrap("id", supplier), typestr);}
     public GeffPropertyWriter<O> id(final ToShortFunction<O> supplier, final String typestr) {return id(PropertyAdapters.wrap("id", supplier), typestr);}
@@ -229,6 +229,32 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> id(final ToShortArrayFunction<O> supplier, final int length, final String typestr) {return id(PropertyAdapters.wrap("id", supplier, length), typestr);}
     public GeffPropertyWriter<O> id(final ToIntArrayFunction<O> supplier, final int length, final String typestr)   {return id(PropertyAdapters.wrap("id", supplier, length), typestr);}
     public GeffPropertyWriter<O> id(final ToLongArrayFunction<O> supplier, final int length, final String typestr)  {return id(PropertyAdapters.wrap("id", supplier, length), typestr);}
+
+    /**
+     * Registers the id of graph edges as the pair of node ids
+     * {@code [source, target]}, built from two accessors. This is the natural
+     * form for edge models that expose the source and the target directly:
+     * the length is implicitly 2, and the column order — the one of the GEFF
+     * specification, which matters for directed graphs — is stated by the
+     * order of the accessors rather than by the layout of an array.
+     * <p>
+     * As with the other id overloads, bare lambdas are ambiguous here; use
+     * method references or explicitly typed accessors.
+     *
+     * @param source
+     *            accessor returning the source node id
+     * @param target
+     *            accessor returning the target node id
+     */
+    public GeffPropertyWriter<O> id(final ToByteFunction<O> source, final ToByteFunction<O> target)  {return id(PropertyAdapters.wrap("id", source, target), null);}
+    public GeffPropertyWriter<O> id(final ToShortFunction<O> source, final ToShortFunction<O> target) {return id(PropertyAdapters.wrap("id", source, target), null);}
+    public GeffPropertyWriter<O> id(final ToIntFunction<O> source, final ToIntFunction<O> target)   {return id(PropertyAdapters.wrap("id", source, target), null);}
+    public GeffPropertyWriter<O> id(final ToLongFunction<O> source, final ToLongFunction<O> target)  {return id(PropertyAdapters.wrap("id", source, target), null);}
+
+    public GeffPropertyWriter<O> id(final ToByteFunction<O> source, final ToByteFunction<O> target, final String typestr)  {return id(PropertyAdapters.wrap("id", source, target), typestr);}
+    public GeffPropertyWriter<O> id(final ToShortFunction<O> source, final ToShortFunction<O> target, final String typestr) {return id(PropertyAdapters.wrap("id", source, target), typestr);}
+    public GeffPropertyWriter<O> id(final ToIntFunction<O> source, final ToIntFunction<O> target, final String typestr)   {return id(PropertyAdapters.wrap("id", source, target), typestr);}
+    public GeffPropertyWriter<O> id(final ToLongFunction<O> source, final ToLongFunction<O> target, final String typestr)  {return id(PropertyAdapters.wrap("id", source, target), typestr);}
 
     public GeffPropertyWriter<O> add(final String identifier, final ToByteFunction<O> supplier)    {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToShortFunction<O> supplier)   {return add(identifier, supplier, null);}
@@ -407,7 +433,7 @@ public class GeffPropertyWriter<O> {
 	 * reference arrays).
 	 * <p>
 	 * Example:
-	 * 
+	 *
 	 * <pre>{@code
 	 * GeffPropertyWriter< Spot > writer = new GeffPropertyWriter<>( spots, NODE ).id( Spot::id, "<u8" );
 	 * MeshMetadata mesh = writer.addMesh( Spot::meshVertices, Spot::meshTriangles, Spot::meshVertexNormals, null );
@@ -583,7 +609,7 @@ public class GeffPropertyWriter<O> {
         if ( id == null )
             throw new IllegalStateException( "No id property set" );
 
-        final GeffMetadata.Builder builder = GeffMetadata.builder( GeffMetadata.SPEC_VERSION, true );
+		final GeffMetadata.Builder builder = GeffMetadata.builder( GeffMetadata.SPEC_VERSION, true );
 
         final Map< String, PropMetadata > manifest = new LinkedHashMap<>();
         for ( int i = 0; i < props.size(); i++ )
