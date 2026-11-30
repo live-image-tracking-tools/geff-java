@@ -433,7 +433,7 @@ public class GeffPropertyWriter<O> {
 	 * reference arrays).
 	 * <p>
 	 * Example:
-	 *
+	 * 
 	 * <pre>{@code
 	 * GeffPropertyWriter< Spot > writer = new GeffPropertyWriter<>( spots, NODE ).id( Spot::id, "<u8" );
 	 * MeshMetadata mesh = writer.addMesh( Spot::meshVertices, Spot::meshTriangles, Spot::meshVertexNormals, null );
@@ -606,10 +606,38 @@ public class GeffPropertyWriter<O> {
      */
     public GeffMetadata.Builder newMetadataBuilder()
     {
+        return newMetadataBuilder( GeffMetadata.builder( GeffMetadata.SPEC_VERSION, true ) );
+    }
+
+    /**
+     * Fills the specified {@link GeffMetadata.Builder} with what this writer
+     * knows about the graph it wrote: the property manifest for this writer's
+     * element type ({@code node_props_metadata} or {@code edge_props_metadata})
+     * and the mesh specification registered with {@link #addMesh}, if it was
+     * called. Graph-level settings already set on the builder ({@code
+     * geff_version}, directedness, axes, ...) are left untouched, so several
+     * writers can be composed onto the same builder:
+     *
+     * <pre>{@code
+     * GeffMetadata metadata = GeffMetadata.builder()
+     *         .directed( false )
+     *         .fillFrom( nodeWriter )
+     *         .fillFrom( edgeWriter )
+     *         .build();
+     * }</pre>
+     *
+     * @param builder
+     *            the builder to fill; the manifest replaces whatever value it
+     *            holds for this writer's element type.
+     * @return the same builder, for chaining.
+     * @throws IllegalStateException
+     *             if no id property was set.
+     * @see #newMetadataBuilder()
+     */
+    public GeffMetadata.Builder newMetadataBuilder( final GeffMetadata.Builder builder )
+    {
         if ( id == null )
             throw new IllegalStateException( "No id property set" );
-
-		final GeffMetadata.Builder builder = GeffMetadata.builder( GeffMetadata.SPEC_VERSION, true );
 
         final Map< String, PropMetadata > manifest = new LinkedHashMap<>();
         for ( int i = 0; i < props.size(); i++ )
