@@ -232,6 +232,13 @@ public class GeffMetadata
 		setGeffAxes( geffAxes );
 	}
 
+	/**
+	 * The version of the GEFF specification this library implements, e.g. as
+	 * written to the {@code geff_version} attribute. It mirrors the {@code
+	 * GEFF_VERSION} constant of the geff-spec Python package.
+	 */
+	public static final String SPEC_VERSION = "1.3";
+
 	// Getters and Setters
 	public String getGeffVersion()
 	{
@@ -1095,5 +1102,262 @@ public class GeffMetadata
 	{
 		return Objects.hash( geffVersion, directed, geffAxes, nodePropsMetadata, edgePropsMetadata, trackNodeProps,
 				sphere, ellipsoid, polygon, mesh, displayHints, relatedObjects, extra, unknownAttributes );
+	}
+
+	/**
+	 * Creates a new, empty builder. The {@code geff_version} and the graph
+	 * directedness are left unset and must be set before {@link #build()}.
+	 *
+	 * @return a new builder.
+	 */
+	public static Builder builder()
+	{
+		return new Builder();
+	}
+
+	/**
+	 * Creates a new builder for the given version and graph directedness.
+	 *
+	 * @param geffVersion
+	 *            the GEFF version, e.g. {@code "1.3"} (see
+	 *            {@link #SPEC_VERSION}) or {@code "1.3.1"}.
+	 * @param directed
+	 *            whether the graph is directed.
+	 * @return a new builder.
+	 */
+	public static Builder builder( final String geffVersion, final boolean directed )
+	{
+		return new Builder().geffVersion( geffVersion ).directed( directed );
+	}
+
+	/**
+	 * A fluent builder for {@link GeffMetadata}, whose {@link #build()}
+	 * returns an instance whose validity is structural rather than temporal:
+	 * all the cross-field consistency checks that {@link GeffMetadata}
+	 * normally performs at read or write time (the mesh specification against
+	 * the property manifest and the axes, the display hints against the axes,
+	 * the GEFF version format) are enforced once, at {@link #build()}.
+	 * <p>
+	 * Individual fields are validated by the underlying setters as they are
+	 * set. Cross-field checks happen only at {@link #build()}, since they
+	 * need the complete state: setting {@code mesh} before the property
+	 * manifest is fine.
+	 * <p>
+	 * The setters mirror the {@link GeffMetadata} setters; the maps and lists
+	 * are stored by reference, as the underlying setters do.
+	 * <p>
+	 * Typical usage with a {@link org.litt.geff.io.GeffPropertyWriter}, which
+	 * pre-fills a builder with the property manifest:
+	 * <pre>{@code
+	 * GeffPropertyWriter< Spot > writer = new GeffPropertyWriter<>( spots, NODE ).id( Spot::id, "<u8" );
+	 * writer.write( n5 );
+	 * final GeffMetadata metadata = writer.newMetadataBuilder()
+	 *         .axes( axes )
+	 *         .build();
+	 * GeffMetadata.writeToZarr( metadata, path );
+	 * }</pre>
+	 */
+	public static final class Builder
+	{
+
+		private String geffVersion;
+
+		private boolean directed;
+
+		private List< GeffAxis > geffAxes;
+
+		private Map< String, PropMetadata > nodePropsMetadata;
+
+		private Map< String, PropMetadata > edgePropsMetadata;
+
+		private Map< String, String > trackNodeProps;
+
+		private String sphere;
+
+		private String ellipsoid;
+
+		private String polygon;
+
+		private MeshMetadata mesh;
+
+		private Map< String, Object > extra;
+
+		private GeffDisplayHints displayHints;
+
+		private RelatedObjects relatedObjects;
+
+		private Builder()
+		{}
+
+		/** Sets the GEFF version, e.g. {@code "1.3"}. */
+		public Builder geffVersion( final String geffVersion )
+		{
+			this.geffVersion = geffVersion;
+			return this;
+		}
+
+		/** Sets whether the graph is directed. */
+		public Builder directed( final boolean directed )
+		{
+			this.directed = directed;
+			return this;
+		}
+
+		/**
+		 * Sets the axes of the graph. Note that in the GEFF specification,
+		 * axes are declared in storage order: the slowest-varying axis first,
+		 * e.g. {@code [t, z, y, x]} for a 4D image.
+		 */
+		public Builder axes( final List< GeffAxis > geffAxes )
+		{
+			this.geffAxes = geffAxes;
+			return this;
+		}
+
+		/** Sets the axes of the graph from individual axis declarations. */
+		public Builder axes( final GeffAxis... geffAxes )
+		{
+			return axes( List.of( geffAxes ) );
+		}
+
+		/** Sets the node property manifest. */
+		public Builder nodeProps( final Map< String, PropMetadata > nodePropsMetadata )
+		{
+			this.nodePropsMetadata = nodePropsMetadata;
+			return this;
+		}
+
+		/** Adds one node property to the manifest. */
+		public Builder nodeProp( final PropMetadata propMetadata )
+		{
+			if ( nodePropsMetadata == null )
+				nodePropsMetadata = new LinkedHashMap<>();
+			nodePropsMetadata.put( propMetadata.getIdentifier(), propMetadata );
+			return this;
+		}
+
+		/** Sets the edge property manifest. */
+		public Builder edgeProps( final Map< String, PropMetadata > edgePropsMetadata )
+		{
+			this.edgePropsMetadata = edgePropsMetadata;
+			return this;
+		}
+
+		/** Adds one edge property to the manifest. */
+		public Builder edgeProp( final PropMetadata propMetadata )
+		{
+			if ( edgePropsMetadata == null )
+				edgePropsMetadata = new LinkedHashMap<>();
+			edgePropsMetadata.put( propMetadata.getIdentifier(), propMetadata );
+			return this;
+		}
+
+		/** Sets the {@code track_node_props} mapping. */
+		public Builder trackNodeProps( final Map< String, String > trackNodeProps )
+		{
+			this.trackNodeProps = trackNodeProps;
+			return this;
+		}
+
+		/** Sets the identifier of the sphere shape property. */
+		public Builder sphere( final String sphere )
+		{
+			this.sphere = sphere;
+			return this;
+		}
+
+		/** Sets the identifier of the ellipsoid shape property. */
+		public Builder ellipsoid( final String ellipsoid )
+		{
+			this.ellipsoid = ellipsoid;
+			return this;
+		}
+
+		/** Sets the identifier of the polygon shape property. */
+		public Builder polygon( final String polygon )
+		{
+			this.polygon = polygon;
+			return this;
+		}
+
+		/** Sets the mesh shape specification. */
+		public Builder mesh( final MeshMetadata mesh )
+		{
+			this.mesh = mesh;
+			return this;
+		}
+
+		/** Sets the free-form {@code extra} object. */
+		public Builder extra( final Map< String, Object > extra )
+		{
+			this.extra = extra;
+			return this;
+		}
+
+		/** Sets the display hints. */
+		public Builder displayHints( final GeffDisplayHints displayHints )
+		{
+			this.displayHints = displayHints;
+			return this;
+		}
+
+		/** Sets the related objects. */
+		public Builder relatedObjects( final RelatedObjects relatedObjects )
+		{
+			this.relatedObjects = relatedObjects;
+			return this;
+		}
+
+		/**
+		 * Builds the {@link GeffMetadata}, enforcing all cross-field
+		 * consistency checks: the {@code geff_version} presence and format,
+		 * the mesh specification against the property manifest and the axes,
+		 * and the display hints against the axes.
+		 *
+		 * @throws IllegalArgumentException
+		 *             if a field is invalid or a cross-field check fails.
+		 * @return a valid {@link GeffMetadata}.
+		 */
+		public GeffMetadata build()
+		{
+			final GeffMetadata metadata = new GeffMetadata();
+			if ( geffVersion != null )
+				metadata.setGeffVersion( geffVersion );
+			metadata.setDirected( directed );
+			if ( geffAxes != null )
+				metadata.setGeffAxes( geffAxes );
+			if ( nodePropsMetadata != null )
+				metadata.setNodePropsMetadata( nodePropsMetadata );
+			if ( edgePropsMetadata != null )
+				metadata.setEdgePropsMetadata( edgePropsMetadata );
+			/*
+			 * The property manifest maps are required by the specification and
+			 * written as empty objects when unset; normalize the built
+			 * instance to the same canonical state, so that a metadata built
+			 * from scratch equals its own write-read round trip.
+			 */
+			if ( metadata.nodePropsMetadata == null )
+				metadata.nodePropsMetadata = new LinkedHashMap<>();
+			if ( metadata.edgePropsMetadata == null )
+				metadata.edgePropsMetadata = new LinkedHashMap<>();
+			if ( trackNodeProps != null )
+				metadata.setTrackNodeProps( trackNodeProps );
+			if ( sphere != null )
+				metadata.setSphere( sphere );
+			if ( ellipsoid != null )
+				metadata.setEllipsoid( ellipsoid );
+			if ( polygon != null )
+				metadata.setPolygon( polygon );
+			if ( mesh != null )
+				metadata.setMesh( mesh );
+			if ( displayHints != null )
+				metadata.setDisplayHints( displayHints );
+			if ( relatedObjects != null )
+				metadata.setRelatedObjects( relatedObjects );
+			if ( extra != null )
+				metadata.setExtra( extra );
+			metadata.validate();
+			return metadata;
+		}
 	}
 }
