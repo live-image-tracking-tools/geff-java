@@ -1161,38 +1161,42 @@ public class GeffMetadata
 	}
 
 	/**
-	 * A fluent builder for {@link GeffMetadata}, whose {@link #build()}
-	 * returns an instance whose validity is structural rather than temporal:
-	 * all the cross-field consistency checks that {@link GeffMetadata}
-	 * normally performs at read or write time (the mesh specification against
-	 * the property manifest and the axes, the display hints against the axes,
-	 * the GEFF version format) are enforced once, at {@link #build()}.
+	 * A fluent builder for {@link GeffMetadata}, whose {@link #build()} returns
+	 * an instance whose validity is structural rather than temporal: all the
+	 * cross-field consistency checks that {@link GeffMetadata} normally
+	 * performs at read or write time (the mesh specification against the
+	 * property manifest and the axes, the display hints against the axes, the
+	 * GEFF version format) are enforced once, at {@link #build()}.
 	 * <p>
 	 * Individual fields are validated by the underlying setters as they are
-	 * set. Cross-field checks happen only at {@link #build()}, since they
-	 * need the complete state: setting {@code mesh} before the property
-	 * manifest is fine.
+	 * set. Cross-field checks happen only at {@link #build()}, since they need
+	 * the complete state: setting {@code mesh} before the property manifest is
+	 * fine.
 	 * <p>
 	 * The setters mirror the {@link GeffMetadata} setters; the maps and lists
 	 * are stored by reference, as the underlying setters do.
 	 * <p>
 	 * Typical usage with a {@link org.litt.geff.io.GeffPropertyWriter}, which
 	 * pre-fills a builder with the property manifest:
+	 *
 	 * <pre>{@code
 	 * GeffPropertyWriter< Spot > writer = new GeffPropertyWriter<>( spots, NODE ).id( Spot::id, "<u8" );
 	 * writer.write( n5 );
 	 * final GeffMetadata metadata = writer.newMetadataBuilder()
-	 *         .axes( axes )
-	 *         .build();
+	 * 		.axes( axes )
+	 * 		.build();
 	 * GeffMetadata.writeToZarr( metadata, path );
 	 * }</pre>
+	 *
+	 * The builder is created with a default GEFF version of
+	 * {@link #SPEC_VERSION} and a directed graph.
 	 */
 	public static final class Builder
 	{
 
-		private String geffVersion;
+		private String geffVersion = SPEC_VERSION;
 
-		private boolean directed;
+		private boolean directed = true;
 
 		private List< GeffAxis > geffAxes;
 
