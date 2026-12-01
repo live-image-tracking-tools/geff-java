@@ -27,11 +27,9 @@ import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
-import org.litt.geff.props.Maybe;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
 import org.litt.geff.props.Maybe.MaybeLongArray;
 
@@ -352,7 +350,7 @@ public class GeffValidatorTest
 	// ------------------------------------------------------------------------
 
 	/** A client object carrying the sphere property of one node; null = missing. */
-	private static record SN( int id, Maybe.MaybeDouble radius )
+	private static record SN( int id, Double radius )
 	{}
 
 	/**
@@ -372,9 +370,9 @@ public class GeffValidatorTest
 			final GeffPropertyWriter< SN > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< SN > ) n -> n.id(), "<u8" );
 			if ( varlength )
-				writer.add( "radius", ( ToMaybeDoubleFunction< SN > ) n -> n.radius(), "<f8" );
+				writer.add( "radius", SN::radius, "<f8" );
 			else
-				writer.add( "radius", ( ToMaybeDoubleFunction< SN > ) n -> n.radius() );
+				writer.add( "radius", SN::radius );
 			writer.write( n5, null, 0 );
 		}
 
@@ -396,8 +394,8 @@ public class GeffValidatorTest
 	void testValidSphere( @TempDir final Path dir ) throws IOException, GeffException
 	{
 		final List< SN > nodes = List.of(
-				new SN( 0, new Maybe.MaybeDouble( 1.5 ) ),
-				new SN( 1, new Maybe.MaybeDouble() ) );
+				new SN( 0, 1.5 ),
+				new SN( 1, null ) );
 		final Loaded loaded = writeAndLoadSphere( dir, "ok-sphere.zarr", nodes,
 				List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ), false );
 		assertDoesNotThrow( () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) );
@@ -408,8 +406,8 @@ public class GeffValidatorTest
 	void testNegativeSphere( @TempDir final Path dir ) throws IOException, GeffException
 	{
 		final List< SN > nodes = List.of(
-				new SN( 0, new Maybe.MaybeDouble( 1.0 ) ),
-				new SN( 1, new Maybe.MaybeDouble( -2.0 ) ) );
+				new SN( 0, 1.0 ),
+				new SN( 1, -2.0 ) );
 		final Loaded loaded = writeAndLoadSphere( dir, "neg-sphere.zarr", nodes,
 				List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ), false );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "non-negative" ) );
