@@ -25,29 +25,26 @@ import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FixedLengthProperty;
 import org.litt.geff.props.FunctionTypes.ToBooleanArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToBooleanFunction;
 import org.litt.geff.props.FunctionTypes.ToByteArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToByteFunction;
 import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToFloatFunction;
 import org.litt.geff.props.FunctionTypes.ToIntArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeBooleanArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeBooleanFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeByteArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeByteFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeFloatArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeFloatFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeIntArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeIntFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeLongFunction;
 import org.litt.geff.props.FunctionTypes.ToMaybeShortArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeShortFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableBooleanFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableByteFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableFloatFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableLongFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableShortFunction;
 import org.litt.geff.props.FunctionTypes.ToShortArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToShortFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
@@ -66,9 +63,11 @@ import org.litt.geff.props.VarLengthDataImpl;
 import org.litt.geff.props.VarLengthWriteProperty;
 import org.litt.geff.validate.GeffValidator;
 
+import net.imglib2.Cursor;
 import net.imglib2.FinalInterval;
 import net.imglib2.RandomAccessibleInterval;
 import net.imglib2.img.array.ArrayImgFactory;
+import net.imglib2.type.BooleanType;
 import net.imglib2.type.NativeType;
 import net.imglib2.type.Type;
 import net.imglib2.type.logic.BitType;
@@ -256,39 +255,36 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> id(final ToIntFunction<O> source, final ToIntFunction<O> target, final String typestr)   {return id(PropertyAdapters.wrap("id", source, target), typestr);}
     public GeffPropertyWriter<O> id(final ToLongFunction<O> source, final ToLongFunction<O> target, final String typestr)  {return id(PropertyAdapters.wrap("id", source, target), typestr);}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToByteFunction<O> supplier)    {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToShortFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToIntFunction<O> supplier)     {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToLongFunction<O> supplier)    {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToFloatFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleFunction<O> supplier)  {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToBooleanFunction<O> supplier) {return add(identifier, supplier, null);}
+    /**
+     * Registers a scalar property through a <em>nullable</em> accessor. The
+     * boxed return type is the optionality signal: a {@code null} return
+     * value declares the value missing, and the property is written with a
+     * {@code missing} mask; a {@code double}-returning accessor (or any
+     * accessor that never returns {@code null}) yields a property without a
+     * mask, identical to a plain value. This keeps the whole scalar family
+     * to one overload per flavor, and lets the client model state
+     * optionality with its own field types: {@code double x} is always
+     * present, {@code Double radius} may be missing.
+     * <p>
+     * As with the other registration methods, bare lambdas are ambiguous;
+     * use method references or explicitly typed accessors.
+     */
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableByteFunction<O> supplier)    {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableShortFunction<O> supplier)   {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableIntFunction<O> supplier) {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableLongFunction<O> supplier)    {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableFloatFunction<O> supplier)   {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableDoubleFunction<O> supplier)  {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableBooleanFunction<O> supplier) {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToStringFunction<O> supplier)  {return add(new StringAsVarLengthPropertyAdapter<O>(PropertyAdapters.wrap(identifier, supplier)));}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToByteFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToShortFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToIntFunction<O> supplier, final String typestr)     {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToLongFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToFloatFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleFunction<O> supplier, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToBooleanFunction<O> supplier, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteFunction<O> supplier)    {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntFunction<O> supplier)     {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongFunction<O> supplier)    {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleFunction<O> supplier)  {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanFunction<O> supplier) {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeStringFunction<O> supplier)  {return add(new StringAsVarLengthPropertyAdapter<O>(PropertyAdapters.wrap(identifier, supplier)));}
-
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntFunction<O> supplier, final String typestr)     {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleFunction<O> supplier, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanFunction<O> supplier, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableByteFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableShortFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableIntFunction<O> supplier, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableLongFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableFloatFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableDoubleFunction<O> supplier, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToNullableBooleanFunction<O> supplier, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
 
     public GeffPropertyWriter<O> add(final String identifier, final ToByteArrayFunction<O> supplier)    {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToShortArrayFunction<O> supplier)   {return add(identifier, supplier, null);}
@@ -795,6 +791,33 @@ public class GeffPropertyWriter<O> {
             for (final Consumer<O> setter : setters)
                 setter.accept(obj);
         }
+        /*
+         * Drop the missing masks of fixed-length properties whose values are
+         * all present: the mask need not be written, and the property then
+         * loads back as a plain (non-optional) property.
+         */
+        for (int p = 0; p < props.size(); p++) {
+            final GeffProperty<?> prop = props.get(p);
+            if (!prop.isOptional() || prop.isVarlength() || !(prop instanceof ImgBacked))
+                continue;
+            final RandomAccessibleInterval<? extends BooleanType<?>> mask =
+                    ((ImgBacked<?>) prop).getMissingRAI();
+            if (mask == null || anyMissing(mask))
+                continue;
+            props.set(p, new FixedLengthProperty<>(
+                    prop.identifier(),
+                    Cast.unchecked(((ImgBacked<?>) prop).getDataRAI()),
+                    null,
+                    prop.elementIndex()));
+        }
+    }
+
+    private static boolean anyMissing(final RandomAccessibleInterval<? extends BooleanType<?>> mask) {
+        final Cursor<? extends BooleanType<?>> cursor = Views.flatIterable(mask).cursor();
+        while (cursor.hasNext())
+            if (cursor.next().get())
+                return true;
+        return false;
     }
 
     /**

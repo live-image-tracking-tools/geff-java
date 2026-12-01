@@ -157,62 +157,70 @@ public class PropertyAdapters {
 
 
     //-------------------------------------------------------------------------
-    //  maybe scalar
+    //  boxed scalar (null = missing)
     //-------------------------------------------------------------------------
 
-    public static <O> PropertyAdapter<O, UnsignedByteType> wrap(final String identifier, final ToMaybeByteFunction<O> supplier) {
+    /**
+     * A scalar property registered through a <em>nullable</em> accessor. A
+     * {@code null} return value declares the value missing: the property is
+     * written with a {@code missing} mask, and the value slots of the
+     * missing elements hold a filler. A property whose accessor never
+     * returns {@code null} is written without a mask, exactly like a plain
+     * value.
+     */
+    public static <O> PropertyAdapter<O, UnsignedByteType> wrap(final String identifier, final ToNullableByteFunction<O> supplier) {
         return maybeScalar(identifier, UnsignedByteType::new, (type, missing, obj) -> {
-            final MaybeByte maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Byte value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 
-    public static <O> PropertyAdapter<O, UnsignedShortType> wrap(final String identifier, final ToMaybeShortFunction<O> supplier) {
+    public static <O> PropertyAdapter<O, UnsignedShortType> wrap(final String identifier, final ToNullableShortFunction<O> supplier) {
         return maybeScalar(identifier, UnsignedShortType::new, (type, missing, obj) -> {
-            final MaybeShort maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Short value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 
-    public static <O> PropertyAdapter<O, UnsignedIntType> wrap(final String identifier, final ToMaybeIntFunction<O> supplier) {
+    public static <O> PropertyAdapter<O, UnsignedIntType> wrap(final String identifier, final ToNullableIntFunction<O> supplier) {
         return maybeScalar(identifier, UnsignedIntType::new, (type, missing, obj) -> {
-            final MaybeInt maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Integer value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 
-    public static <O> PropertyAdapter<O, UnsignedLongType> wrap(final String identifier, final ToMaybeLongFunction<O> supplier) {
+    public static <O> PropertyAdapter<O, UnsignedLongType> wrap(final String identifier, final ToNullableLongFunction<O> supplier) {
         return maybeScalar(identifier, UnsignedLongType::new, (type, missing, obj) -> {
-            final MaybeLong maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Long value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 
-    public static <O> PropertyAdapter<O, FloatType> wrap(final String identifier, final ToMaybeFloatFunction<O> supplier) {
+    public static <O> PropertyAdapter<O, FloatType> wrap(final String identifier, final ToNullableFloatFunction<O> supplier) {
         return maybeScalar(identifier, FloatType::new, (type, missing, obj) -> {
-            final MaybeFloat maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Float value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 
-    public static <O> PropertyAdapter<O, DoubleType> wrap(final String identifier, final ToMaybeDoubleFunction<O> supplier) {
+    public static <O> PropertyAdapter<O, DoubleType> wrap(final String identifier, final ToNullableDoubleFunction<O> supplier) {
         return maybeScalar(identifier, DoubleType::new, (type, missing, obj) -> {
-            final MaybeDouble maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Double value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 
-    public static <O> PropertyAdapter<O, BoolType> wrap(final String identifier, final ToMaybeBooleanFunction<O> supplier) {
+    public static <O> PropertyAdapter<O, BoolType> wrap(final String identifier, final ToNullableBooleanFunction<O> supplier) {
         return maybeScalar(identifier, BoolType::new, (type, missing, obj) -> {
-            final MaybeBoolean maybe = supplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                type.set(maybe.get());
+            final Boolean value = supplier.apply(obj);
+            if (missing.setPresent(value != null))
+                type.set(value);
         });
     }
 

@@ -39,9 +39,9 @@ public class BenchProps
 			return new double[] { x, y, z };
 		}
 
-		MaybeDouble radius()
+		Double radius()
 		{
-			return new MaybeDouble( x * 0.1 );
+			return x * 0.1;
 		}
 	}
 
