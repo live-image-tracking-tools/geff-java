@@ -54,9 +54,9 @@ experiment.zarr/
 └── raw/                     ← the raw image
 ```
 
-From inside `tracking_graph.geff/`, the path `../segmentation/` is exactly the label image that sits next to the graph: the two dots climb out of the geff group, into the top-level zarr group. The specification shows this layout in its example but does not spell the rule out; the convention is that all related objects are siblings of the geff group within the top-level zarr group.
+From inside `tracking_graph.geff/`, the path `../segmentation/` is exactly the label image that sits next to the graph: the two dots climb out of the geff group, into the top-level zarr group. The specification shows this layout in its example but does not spell the rule out; the convention is that all related objects are siblings of the geff group within the top-level zarr group. Java-GEFF encodes it in `RelatedObject.resolve( geffGroup )`, which turns the declared path into a group path ready for the readers.
 
-In this tutorial we write the geff group at the container root. So the geff group *is* the container, and `../segmentation/` points at the folder next to `related-objects.zarr` in `samples/tutorial/`. Writing the label image, and resolving the paths, is the consumer's job: Java-GEFF stores and reads the declaration, nothing more.
+In this tutorial we write the geff group at the container root. So the geff group *is* the container, and `../segmentation/` points at the folder next to `related-objects.zarr` in `samples/tutorial/` — `resolve()` keeps the leading `..`, for the target lies outside the container. Writing the label image, and joining the result with the container location, is the consumer's job: Java-GEFF stores and reads the declaration, nothing more.
 
 ### What lands on disk
 
@@ -71,6 +71,8 @@ In this tutorial we write the geff group at the container root. So the geff grou
 }
 ```
 
+Related objects are validated with the rest of the metadata on every write and read: a missing type or path, or a `node_prop` on an image object, fails before anything lands on disk.
+
 ### Reading back
 
 The related objects come back with the metadata, sorted by kind:
@@ -83,6 +85,14 @@ for ( final RelatedObject ro : readMetadata.getRelatedObjects().getObjects() )
     System.out.println( " - type: " + ro.getType() + ", path: " + ro.getPath()
             + ", node prop: " + ro.getNodeProp() );
 }
+
+// The declared paths are relative to the geff group. Here the geff group
+// is the container root, so resolve() keeps the leading "..": the label
+// image and the raw image sit NEXT TO the container, in samples/tutorial/
+// — a geff group nested inside a shared top-level zarr group would
+// resolve them to siblings inside it (see step 10).
+final RelatedObject labelsRo = readMetadata.getRelatedObjects().getLabels().get( 0 );
+System.out.println( "The segmentation resolves to: " + labelsRo.resolve( null ) );
 ```
 
 And the `seg_id` property is read as any other property, now carrying its meaning:
@@ -110,6 +120,7 @@ Running it prints:
 Related objects:
  - type: image, path: ../raw/, node prop: null
  - type: labels, path: ../segmentation/, node prop: seg_id
+The segmentation resolves to: ../segmentation
 
 Iterating over the detections:
  - cell 0: x=10.5, y=20.5, t=0 -> label 1

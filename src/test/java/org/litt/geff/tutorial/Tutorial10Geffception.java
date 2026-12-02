@@ -267,8 +267,9 @@ public class Tutorial10Geffception
 
 			/*
 			 * The nested graph is found at the path of the related object,
-			 * relative to the geff group. From core.geff, the path
-			 * "tracklet.geff" resolves to "core.geff/tracklet.geff".
+			 * resolved against the geff group with RelatedObject.resolve:
+			 * from core.geff, the bare path "tracklet.geff" resolves to
+			 * "core.geff/tracklet.geff" — directly usable by the readers.
 			 */
 			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
 			@SuppressWarnings( "unchecked" )
@@ -280,7 +281,7 @@ public class Tutorial10Geffception
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< UnsignedIntType > trackletIdProp = ( GeffProperty< UnsignedIntType > ) nodeProps.properties().get( "tracklet_id" );
 
-			final String trackletGroup = "core.geff/" + coreRo.getPath();
+			final String trackletGroup = coreRo.resolve( "core.geff" );
 			final GeffMetadata trackletMetadataRead = GeffMetadata.readFromN5( n5, trackletGroup );
 			final GeffProperties trackletProps = IoUtils.loadProperties( n5, ElementType.NODE, trackletGroup );
 			@SuppressWarnings( "unchecked" )
@@ -300,7 +301,7 @@ public class Tutorial10Geffception
 			}
 
 			final RelatedObject trackletRo = trackletMetadataRead.getRelatedObjects().getGeffObjects().get( 0 );
-			final String lineageGroup = trackletGroup + "/" + trackletRo.getPath();
+			final String lineageGroup = trackletRo.resolve( trackletGroup );
 			final GeffMetadata lineageMetadataRead = GeffMetadata.readFromN5( n5, lineageGroup );
 			final GeffProperties lineageProps = IoUtils.loadProperties( n5, ElementType.NODE, lineageGroup );
 			@SuppressWarnings( "unchecked" )
