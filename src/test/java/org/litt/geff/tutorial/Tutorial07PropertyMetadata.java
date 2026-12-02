@@ -1,0 +1,136 @@
+package org.litt.geff.tutorial;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.apache.commons.io.FileUtils;
+import org.janelia.saalfeldlab.n5.N5Reader;
+import org.janelia.saalfeldlab.n5.N5Writer;
+import org.litt.geff.GeffAxis;
+import org.litt.geff.GeffException;
+import org.litt.geff.GeffMetadata;
+import org.litt.geff.PropMetadata;
+import org.litt.geff.io.GeffPropertyWriter;
+import org.litt.geff.io.IoUtils;
+import org.litt.geff.props.ElementType;
+import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.GeffProperty;
+
+import net.imglib2.type.numeric.real.DoubleType;
+
+/**
+ * Tutorial step 7: adding metadata to a property.
+ * <p>
+ * So far, the property manifest we wrote was the one the writer derived by
+ * itself: each registered property appears in {@code node_props_metadata} with
+ * its identifier, its dtype and its var-length flag, and nothing else. But the
+ * manifest entry of a property, the {@code PropMetadata}, carries more: an
+ * optional human-friendly <em>name</em>, a <em>description</em>, a
+ * <em>unit</em>, and a bag of unknown attributes for fields introduced by
+ * versions of the specification newer than this library. This step shows how to
+ * fill them.
+ */
+public class Tutorial07PropertyMetadata
+{
+
+	/**
+	 * A cell in a time-lapse: its centroid in the image plane, in micrometers,
+	 * and two measured features. The area is in square micrometers; the speed
+	 * is a mean velocity over the last frame interval, in micrometers per
+	 * minute.
+	 */
+	record Cell( long id, double x, double y, double area, double speed )
+	{}
+
+	public static final void main( final String[] args ) throws IOException, GeffException
+	{
+		final Path path = Tutorial01MinimalGraph.tutorialDir.resolve( "prop-metadata.zarr" );
+
+		// Delete any previous run's output.
+		FileUtils.deleteDirectory( path.toFile() );
+
+		// ------------------------------------------------------------------------
+		// Our data: 3 cells.
+		// ------------------------------------------------------------------------
+		final List< Cell > cells = List.of(
+				new Cell( 0, 10.5, 20.5, 42.7, 1.2 ),
+				new Cell( 1, 12.0, 21.0, 38.1, 0.9 ),
+				new Cell( 2, 11.0, 20.8, 45.0, 1.5 ) );
+
+		// ------------------------------------------------------------------------
+		// Write the nodes.
+		// ------------------------------------------------------------------------
+		final GeffPropertyWriter< Cell > writer = new GeffPropertyWriter<>( cells, ElementType.NODE );
+		writer.id( Cell::id )
+				.add( "x", Cell::x )
+				.add( "y", Cell::y )
+				.add( "area", Cell::area )
+				.add( "speed", Cell::speed );
+
+		/*
+		 * The writer already knows everything technical about the manifest: the
+		 * identifier, the dtype (derived from the accessor type, or the one
+		 * given as an extra argument to add()) and the var-length flag. So we
+		 * build the metadata from the writer, and complete the human part
+		 * afterwards: the PropMetadata entries are mutable, and their setters
+		 * are the way to add the unit, the name and the description.
+		 */
+		final GeffMetadata metadata = writer.newMetadataBuilder().build();
+		final Map< String, PropMetadata > manifest = metadata.getNodePropsMetadata();
+		manifest.get( "x" ).setUnit( GeffAxis.UNIT_MICROMETER );
+		manifest.get( "y" ).setUnit( GeffAxis.UNIT_MICROMETER );
+		manifest.get( "area" ).setUnit( "square micrometer" );
+		manifest.get( "area" ).setName( "Cell area" );
+		manifest.get( "area" ).setDescription( "Projected area of the cell segmentation, measured on the raw image." );
+		manifest.get( "speed" ).setUnit( "micrometer per minute" );
+		manifest.get( "speed" ).setName( "Mean speed" );
+		manifest.get( "speed" ).setDescription( "Mean velocity over the last frame interval, computed with a 3-frame window." );
+
+		/*
+		 * The unknown attributes are the forward-compatibility hatch: fields
+		 * that a newer version of the specification may add to a manifest
+		 * entry. geff-java preserves them (on read, they land in
+		 * getUnknownAttributes()), and on write you may add your own: they are
+		 * stored next to the known fields of the entry.
+		 */
+		manifest.get( "area" ).getUnknownAttributes().put( "segmentation_method", "cellpose" );
+
+		// Write everything.
+		try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
+		{
+			writer.write( n5 );
+			metadata.write( n5 );
+		}
+
+		// ------------------------------------------------------------------------
+		// Read the graph back.
+		// ------------------------------------------------------------------------
+		try (N5Reader n5 = IoUtils.openZarrReader( path.toString() ))
+		{
+			final GeffMetadata readMetadata = GeffMetadata.readFromZarr( path.toString() );
+			final Map< String, PropMetadata > readManifest = readMetadata.getNodePropsMetadata();
+			System.out.println( "Property manifest:" );
+			for ( final PropMetadata pm : readManifest.values() )
+			{
+				System.out.println( " - " + pm.getIdentifier() + ":" );
+				System.out.println( "     - dtype: " + pm.getDtype() );
+				System.out.println( "     - varlength? " + pm.getVarlength() );
+				System.out.println( "     - unit: " + pm.getUnit() );
+				System.out.println( "     - name: " + pm.getName() );
+				System.out.println( "     - description: " + pm.getDescription() );
+				System.out.println( "     - unknown attributes: " + pm.getUnknownAttributes() );
+			}
+
+			// The values themselves are read as in step 1; nothing changed
+			// for them. Let's just verify the area of the first cell.
+			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			nodeProps.elementIndex().set( 0 );
+			@SuppressWarnings( "unchecked" )
+			final GeffProperty< DoubleType > area = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "area" );
+			System.out.println( "\nArea of the first cell: " + area.getAt().get() + " "
+					+ readManifest.get( "area" ).getUnit() );
+		}
+	}
+}
