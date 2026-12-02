@@ -27,15 +27,11 @@ import org.litt.geff.PropMetadata;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeFloatArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.Suppliers;
-import org.litt.geff.props.Maybe.MaybeDoubleArray;
-import org.litt.geff.props.Maybe.MaybeFloatArray;
-import org.litt.geff.props.Maybe.MaybeLongArray;
 import org.litt.geff.validate.GeffValidator;
 
 /**
@@ -64,9 +60,9 @@ public class GeffPropertyWriterMetadataBuilderTest
 				new Node( 2, 7., 8., "Cell CCC", new double[ 0 ] ) );
 
 		final ToStringFunction< Node > nameFn2 = Node::name;
-		final ToMaybeFloatArrayFunction< Node > meshVerticesFn = n -> new MaybeFloatArray( new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 } );
-		final ToMaybeLongArrayFunction< Node > meshTrianglesFn = n -> new MaybeLongArray( new long[] { 0, 1, 2 } );
-		final ToMaybeDoubleArrayFunction< Node > polyFn = n -> new MaybeDoubleArray( n.poly() );
+		final ToFloatArrayFunction< Node > meshVerticesFn = n -> new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+		final ToLongArrayFunction< Node > meshTrianglesFn = n -> new long[] { 0, 1, 2 };
+		final ToDoubleArrayFunction< Node > polyFn = Node::poly;
 		final ToLongArrayFunction< Node > polyDims = n -> new long[] { n.poly().length / 2, 2 };
 		final ToLongFunction< Node > idFn = n -> ( long ) n.id();
 
@@ -120,8 +116,8 @@ public class GeffPropertyWriterMetadataBuilderTest
 				new Node( 0, 1., 2., "A", new double[] { 0, 0, 1, 0, 1, 1 } ),
 				new Node( 1, 4., 5., "B", new double[] { 0, 0, 2, 0, 2, 1, 1, 2 } ) );
 
-		final ToMaybeFloatArrayFunction< Node > meshVerticesFn = n -> new MaybeFloatArray( new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 } );
-		final ToMaybeLongArrayFunction< Node > meshTrianglesFn = n -> new MaybeLongArray( new long[] { 0, 1, 2 } );
+		final ToFloatArrayFunction< Node > meshVerticesFn = n -> new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+		final ToLongArrayFunction< Node > meshTrianglesFn = n -> new long[] { 0, 1, 2 };
 		final ToLongFunction< Node > idFn = n -> ( long ) n.id();
 
 		final GeffPropertyWriter< Node > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
@@ -220,7 +216,7 @@ public class GeffPropertyWriterMetadataBuilderTest
 		final GeffPropertyWriter< Edge > writer = new GeffPropertyWriter<>( List.<Edge>of(), ElementType.EDGE )
 				.id( ( FunctionTypes.ToLongArrayFunction< Edge > ) e -> new long[] { e.source(), e.target() }, 2, "<u8" );
 		assertThrows( IllegalArgumentException.class,
-				() -> writer.addMesh( ( ToMaybeFloatArrayFunction< Edge > ) e -> null, ( ToMaybeLongArrayFunction< Edge > ) e -> null ) );
+				() -> writer.addMesh( ( ToFloatArrayFunction< Edge > ) e -> null, ( ToLongArrayFunction< Edge > ) e -> null ) );
 	}
 
 	@Test

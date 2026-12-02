@@ -10,7 +10,11 @@ public class Maybe<T> extends AbstractMaybe {
     }
 
     public Maybe(final T value) {
-        super(true);
+        super(value != null);
+        if (value == null)
+			throw new IllegalArgumentException( "A present Maybe cannot hold null: null means the value is missing. "
+                            + "Use the empty constructor for an absent value, or return null "
+                            + "from a nullable accessor instead.");
         this.value = value;
     }
 
@@ -29,6 +33,9 @@ public class Maybe<T> extends AbstractMaybe {
     }
 
     void set(final T value) {
+        if (value == null)
+			throw new IllegalArgumentException( "A present Maybe cannot hold null: null means the value is missing. "
+                            + "Use the empty constructor for an absent value.");
         setPresent(true);
         this.value = value;
     }

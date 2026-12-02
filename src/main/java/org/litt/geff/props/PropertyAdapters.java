@@ -1,5 +1,7 @@
 package org.litt.geff.props;
 
+import java.util.Arrays;
+
 import net.imglib2.FinalDimensions;
 import net.imglib2.Point;
 import net.imglib2.RandomAccess;
@@ -237,72 +239,6 @@ public class PropertyAdapters {
 
 
     //-------------------------------------------------------------------------
-    //  maybe fixed-length vector
-    //-------------------------------------------------------------------------
-
-    public static <O> PropertyAdapter<O, UnsignedByteType> wrap(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, UnsignedByteType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedShortType> wrap(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, UnsignedShortType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedIntType> wrap(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, UnsignedIntType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedLongType> wrap(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, UnsignedLongType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, FloatType> wrap(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, FloatType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, DoubleType> wrap(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, DoubleType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, BoolType> wrap(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int length) {
-        return maybeFixedLengthVector(identifier, BoolType::new, supplier, length, (type, data, i) -> type.set(data[i]));
-    }
-
-
-    //-------------------------------------------------------------------------
-    //  maybe var-length vector
-    //-------------------------------------------------------------------------
-
-    public static <O> PropertyAdapter<O, UnsignedByteType> wrap(final String identifier, final ToMaybeByteArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, UnsignedByteType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedShortType> wrap(final String identifier, final ToMaybeShortArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, UnsignedShortType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedIntType> wrap(final String identifier, final ToMaybeIntArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, UnsignedIntType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedLongType> wrap(final String identifier, final ToMaybeLongArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, UnsignedLongType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, FloatType> wrap(final String identifier, final ToMaybeFloatArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, FloatType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, DoubleType> wrap(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, DoubleType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, BoolType> wrap(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier) {
-        return maybeVarLengthVector(identifier, BoolType::new, supplier, data -> data.length, (type, data, i) -> type.set(data[i]));
-    }
-
-
-    //-------------------------------------------------------------------------
     //  var-length nD array (flat data + per-element dimensions)
     //-------------------------------------------------------------------------
 
@@ -332,34 +268,6 @@ public class PropertyAdapters {
 
     public static <O> PropertyAdapter<O, BoolType> wrap(final String identifier, final ToBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
         return varLengthArray(identifier, BoolType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedByteType> wrap(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, UnsignedByteType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedShortType> wrap(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, UnsignedShortType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedIntType> wrap(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, UnsignedIntType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, UnsignedLongType> wrap(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, UnsignedLongType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, FloatType> wrap(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, FloatType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, DoubleType> wrap(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, DoubleType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
-    }
-
-    public static <O> PropertyAdapter<O, BoolType> wrap(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {
-        return maybeVarLengthArray(identifier, BoolType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
     }
 
 
@@ -425,45 +333,16 @@ public class PropertyAdapters {
         final T type = typeSupplier.get();
         final VectorRandomAccess<P, T> ra = new VectorRandomAccess<>(type, elementUpdate);
         final PropertyRAI<T> values = new PropertyRAI<>(new FinalDimensions(length), ra);
-        return new DefaultPropertyAdapter<>(identifier, false, false, values, obj -> ra.setData(dataSupplier.apply(obj)));
-    }
-
-    // var-length
-    static <O, T, P> PropertyAdapter<O, T> maybeVarLengthVector(
-            final String identifier,
-            final Supplier<T> typeSupplier,
-            final Function<O, ? extends Maybe<P>> dataSupplier,
-            final ToIntFunction<P> lengthSupplier,
-            final VectorTypeUpdate<P, T> elementUpdate) {
-        final T type = typeSupplier.get();
-        final VectorRandomAccess<P, T> ra = new VectorRandomAccess<>(type, elementUpdate);
-        final long[] length = new long[1];
-        final PropertyRAI<T> values = new PropertyRAI<>(FinalDimensions.wrap(length), ra);
         final Missing missing = new Missing();
-        return new DefaultPropertyAdapter<>(identifier, true, true, values, missing, obj -> {
-            final Maybe<P> maybe = dataSupplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent())) {
-                ra.setData(maybe.get());
-                length[0] = lengthSupplier.applyAsInt(maybe.get());
-            }
-        });
-    }
-
-    // fixed-length
-    static <O, T, P> PropertyAdapter<O, T> maybeFixedLengthVector(
-            final String identifier,
-            final Supplier<T> typeSupplier,
-            final Function<O, ? extends Maybe<P>> dataSupplier,
-            final int length,
-            final VectorTypeUpdate<P, T> elementUpdate) {
-        final T type = typeSupplier.get();
-        final VectorRandomAccess<P, T> ra = new VectorRandomAccess<>(type, elementUpdate);
-        final PropertyRAI<T> values = new PropertyRAI<>(new FinalDimensions(length), ra);
-        final Missing missing = new Missing();
+        /*
+         * Nullable accessors: a null data array means the property is missing
+         * for that element (recorded in the missing mask). The dataset keeps
+         * whatever values were harvested for the other elements.
+         */
         return new DefaultPropertyAdapter<>(identifier, true, false, values, missing, obj -> {
-            final Maybe<P> maybe = dataSupplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent()))
-                ra.setData(maybe.get());
+            final P data = dataSupplier.apply(obj);
+            if (missing.setPresent(data != null))
+                ra.setData(data);
         });
     }
 
@@ -485,30 +364,22 @@ public class PropertyAdapters {
         final T type = typeSupplier.get();
         final ArrayRandomAccess<P, T> ra = new ArrayRandomAccess<>(type, elementUpdate, dims);
         final PropertyRAI<T> values = new PropertyRAI<>(FinalDimensions.wrap(dims), ra);
-        return new DefaultPropertyAdapter<>(identifier, false, true, values, obj -> {
-            ra.setData(dataSupplier.apply(obj));
-            copyDims(dimsSupplier.apply(obj), dims);
-        });
-    }
-
-    // maybe var-length nD array
-    static <O, T, P> PropertyAdapter<O, T> maybeVarLengthArray(
-            final String identifier,
-            final Supplier<T> typeSupplier,
-            final Function<O, ? extends Maybe<P>> dataSupplier,
-            final ToLongArrayFunction<O> dimsSupplier,
-            final int numDimensions,
-            final VectorTypeUpdate<P, T> elementUpdate) {
-        final long[] dims = new long[checkNumDimensions(numDimensions)];
-        final T type = typeSupplier.get();
-        final ArrayRandomAccess<P, T> ra = new ArrayRandomAccess<>(type, elementUpdate, dims);
-        final PropertyRAI<T> values = new PropertyRAI<>(FinalDimensions.wrap(dims), ra);
         final Missing missing = new Missing();
+        /*
+         * Nullable accessors: a null data array means the property is missing
+         * for that element (it is recorded in the missing mask, and the
+         * values row is zeroed). The dims function is NOT called for missing
+         * elements: the caller should not have to handle null there. A
+         * zero-length data array means the element is present with an empty
+         * entry.
+         */
         return new DefaultPropertyAdapter<>(identifier, true, true, values, missing, obj -> {
-            final Maybe<P> maybe = dataSupplier.apply(obj);
-            if (missing.setPresent(maybe.isPresent())) {
-                ra.setData(maybe.get());
+            final P data = dataSupplier.apply(obj);
+            if (missing.setPresent(data != null)) {
+                ra.setData(data);
                 copyDims(dimsSupplier.apply(obj), dims);
+            } else {
+                Arrays.fill(dims, 0L);
             }
         });
     }

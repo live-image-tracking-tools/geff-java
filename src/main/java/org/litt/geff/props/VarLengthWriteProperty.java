@@ -47,6 +47,18 @@ public class VarLengthWriteProperty< T extends Type< T > > extends VarLengthProp
 		targetCursorDims = new long[ n ];
 	}
 
+	/**
+	 * Returns a copy of this property without the missing mask: for a
+	 * property whose values are all present, the mask need not be written,
+	 * and the property then loads back as a plain (non-optional) property.
+	 * Returns {@code this} if the property has no mask to drop.
+	 */
+	public VarLengthWriteProperty<T> withoutMissing() {
+		if (!isOptional())
+			return this;
+		return new VarLengthWriteProperty<>(identifier(), valuesRAI, propertyData, null, elementIndex());
+	}
+
 	@Override
 	public void set( final GeffProperty< T > property )
 	{
