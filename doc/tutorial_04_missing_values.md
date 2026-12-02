@@ -1,6 +1,6 @@
 ## Step 4 — Missing values
 
-In the previous step, every node had a sphere radius. In practice, the data is often incomplete: some nodes have no radius measured yet, and writing `0` or `-1` as a stand-in would corrupt the meaning of the data. GEFF handles this with *optional* properties: a property can declare that it is missing for a subset of the elements. In geff-java, this is expressed by the *boxed type* of the accessor: a `Double`-returning accessor — rather than a primitive `double` one — makes the property optional, and a `null` return value marks the value as missing.
+In the previous step, every node had a sphere radius. In practice, the data is often incomplete: some nodes have no radius measured yet, and writing `0` or `-1` as a stand-in would corrupt the meaning of the data. GEFF handles this with **optional properties**: a property can declare that it is missing for a subset of the elements. In Java-GEFF, for scalar properties, we use `null` values to state that a property for an element is missing. This requires using the *boxed type* of the accessor: a `Double`-returning accessor, rather than a primitive `double` one.
 
 The full source is `Tutorial04MissingValues`. It is the sphere tutorial of step 3, with one node stripped of its radius.
 
@@ -30,7 +30,7 @@ record Point( long id, double x, double y, double z, Double radius )
 {}
 ```
 
-The radius field is a boxed `Double`, not a primitive `double` — that alone is the optionality signal. The middle node has no radius yet, and Java expresses it the native way: `null`.
+The radius field is a boxed `Double`, not a primitive `double`, which allows passing `null` values. One `null` value will mark the whole property as `optional`, as demonstrated below. Let's create 3 nodes with the middle one not having a radius yet.
 
 ```java
 final List< Point > points = List.of(
@@ -41,11 +41,11 @@ final List< Point > points = List.of(
 
 ```
 graph:						(0)      ->   (1)      ->   (2)
-position:              (1, 2, 3)   (4, 5, 6)   (7, 8, 9)
-radius:                   0.5        —           0.7
+position:         (1, 2, 3)     (4, 5, 6)     (7, 8, 9)
+radius:           0.5           ø             0.7
 ```
 
-### The writer: the field type does the work
+### The writer: `null` means missing value
 
 The registration code is unchanged from step 3. Because `Point::radius` returns a boxed `Double`, the writer picks the nullable overload automatically:
 
@@ -58,9 +58,7 @@ nodeWriter.id( Point::id )
         .add( "radius", Point::radius );
 ```
 
-A nullable accessor makes the property *optional*. On disk, this adds a companion dataset next to the values: `nodes/props/radius/missing`, a boolean array with one flag per node, `true` where the value is missing. The values dataset itself keeps a slot for every node — the missing ones hold a filler value that must not be read. If the accessor never returns `null`, no mask is written at all: the container is byte-identical to that of a plain, always-present property. Optionality is thus a fact of the *data*, not a declaration to maintain.
-
-The boxed flavors cover every primitive: `Byte`, `Short`, `Integer`, `Long`, `Float`, `Double`, `Boolean`. For arrays and variable-length shape properties (meshes, polygons), optionality is expressed with the `Maybe` array accessors instead, since there the unit of presence is the whole array. And the sphere tagging needs no change at all: a sphere is allowed to have no radius on some of its nodes.
+A property with at least one `null` value makes it *optional*. On disk, this adds a companion dataset next to the values: `nodes/props/radius/missing`, a boolean array with one flag per node, `true` where the value is missing. The values dataset itself keeps a slot for every node. <u>The missing ones hold a filler value that must not be read</u>. If the accessor never returns `null`, no mask is written at all: the container is byte-identical to that of a plain, always-present property. Optionality is thus a fact of the *data*, not a declaration to maintain.
 
 ```java
 final GeffMetadata metadata = GeffMetadata.builder()
@@ -85,19 +83,20 @@ final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
 @SuppressWarnings( "unchecked" )
 final GeffProperty< DoubleType > radiusProp = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "radius" );
 System.out.println( "Is the radius property optional? " + radiusProp.isOptional() );
+GeffProperty< DoubleType > xProp = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "x" );
+System.out.println( "Is the x property optional? " + xProp.isOptional() );
 
-final Supplier< Maybe.MaybeDouble > radius = Suppliers.asMaybeDoubleSupplier( radiusProp );
-final java.util.function.LongSupplier id = Suppliers.asLongSupplier( nodeProps.id() );
+Supplier< Maybe.MaybeDouble > radius = Suppliers.asMaybeDoubleSupplier( radiusProp );
+LongSupplier id = Suppliers.asLongSupplier( nodeProps.id() );
 for ( int i = 0; i < nodeProps.numElements(); i++ )
 {
     nodeProps.elementIndex().set( i );
     final Maybe.MaybeDouble r = radius.get();
-    System.out.println( " - node " + id.getAsLong() + ": radius = "
-            + ( r.isPresent() ? "" + r.get() : "(missing)" ) );
+    System.out.println( " - node " + id.getAsLong() + ": radius = "+ ( r.isPresent() ? "" + r.get() : "(missing)" ) );
 }
 ```
 
-Note that `r.get()` throws if the value is absent — as with `Optional`, only call it after checking `isPresent()`.
+Note that `r.get()` throws if the value is absent, as with `Optional`, only call it after checking `isPresent()`.
 
 Running the tutorial prints:
 
@@ -141,6 +140,4 @@ samples/tutorial/spheres-missing.zarr
 └── zarr.json
 ```
 
-The `missing` array is a `bool` array, one flag per node, `fill_value: false` — absent flags mean "present", which keeps the missing array itself small when only a few values are missing. The metadata `zarr.json` looks exactly as in step 3: an optional property is not marked in the manifest; optionality is a property of the *datasets*, not of the metadata entry.
-
-> **Note for cross-language checks.** The geff-python version used in this project's cross-language tests (1.4.0.1.3) cannot *read* a geff container that has no `edges` group — its reader unconditionally expects one, independently of what the file contains. The file this tutorial writes is structurally valid; only the python-side round-trip check is inconclusive until that reader limitation is lifted. The Java-side behavior is covered by the test suite (`GeffValidatorTest.testValidSphere`: missing radii are skipped by the sphere validator).
+The `missing` array is a `bool` array, one flag per node. The metadata `zarr.json` looks exactly as in step 3: **an optional property is not marked in the manifest**; optionality is a property of the *datasets*, not of the metadata entry.
