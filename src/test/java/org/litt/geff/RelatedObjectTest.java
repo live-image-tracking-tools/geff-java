@@ -26,7 +26,9 @@
 package org.litt.geff;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -92,5 +94,37 @@ public class RelatedObjectTest
 	{
 		assertNull( new RelatedObject( "image", null ).resolve( "core.geff" ) );
 		assertNull( new RelatedObject( "image", "" ).resolve( "core.geff" ) );
+	}
+
+	@Test
+	@DisplayName( "Type and path are required by the schema" )
+	void testValidateRequiredFields()
+	{
+		final RelatedObject noType = new RelatedObject( null, "segmentation/" );
+		assertThrows( IllegalArgumentException.class, noType::validate );
+
+		final RelatedObject noPath = new RelatedObject( "labels", null );
+		assertThrows( IllegalArgumentException.class, noPath::validate );
+
+		final RelatedObject emptyPath = new RelatedObject( "labels", "  " );
+		assertThrows( IllegalArgumentException.class, emptyPath::validate );
+
+		assertDoesNotThrow( () -> new RelatedObject( "labels", "../segmentation/" ).validate() );
+	}
+
+	@Test
+	@DisplayName( "node_prop is meaningless on images, fine on labels and geff" )
+	void testValidateNodeProp()
+	{
+		assertThrows( IllegalArgumentException.class,
+				() -> new RelatedObject( "image", "../raw/", "seg_id" ).validate() );
+
+		assertDoesNotThrow( () -> new RelatedObject( "labels", "../segmentation/", "seg_id" ).validate() );
+		assertDoesNotThrow( () -> new RelatedObject( "geff", "lineage.geff", "tracklet_id" ).validate() );
+		// The schema does not require a node_prop: a nested geff without a
+		// mapping is allowed.
+		assertDoesNotThrow( () -> new RelatedObject( "geff", "lineage.geff" ).validate() );
+		// Unknown, application-defined types are tolerated with a node_prop.
+		assertDoesNotThrow( () -> new RelatedObject( "my-object", "elsewhere/", "some_prop" ).validate() );
 	}
 }

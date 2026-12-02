@@ -182,6 +182,26 @@ public class RelatedObject
 		return String.join( "/", segments );
 	}
 
+	/**
+	 * Validates this related object according to the GEFF schema rules.
+	 *
+	 * @throws IllegalArgumentException
+	 *             if the type or the path is null or empty, or if a
+	 *             {@code node_prop} is set on an image object.
+	 */
+	public void validate()
+	{
+		if ( type == null || type.trim().isEmpty() )
+			throw new IllegalArgumentException( "Related object type cannot be null or empty." );
+
+		if ( path == null || path.trim().isEmpty() )
+			throw new IllegalArgumentException( "Related object path cannot be null or empty." );
+
+		if ( nodeProp != null && !nodeProp.trim().isEmpty() && "image".equals( type ) )
+			throw new IllegalArgumentException( "Related object of type '" + type
+					+ "' cannot have a node_prop: images are not linked to the graph through a node property." );
+	}
+
 	@Override
 	public String toString()
 	{
