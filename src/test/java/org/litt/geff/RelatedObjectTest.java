@@ -1,0 +1,96 @@
+/*-
+ * #%L
+ * geff-java
+ * %%
+ * Copyright (C) 2025 - 2026 Ko Sugawara
+ * %%
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ * #L%
+ */
+package org.litt.geff;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Test class for the {@link RelatedObject} path resolution, following the
+ * convention of the GEFF specification: related object paths are relative to
+ * the geff directory, with POSIX-style separators.
+ */
+public class RelatedObjectTest
+{
+
+	@Test
+	@DisplayName( "Bare path resolves inside the geff group (GEFFception)" )
+	void testNestedPath()
+	{
+		final RelatedObject ro = new RelatedObject( "geff", "tracklet.geff" );
+		assertEquals( "core.geff/tracklet.geff", ro.resolve( "core.geff" ) );
+		assertEquals( "core.geff/tracklet.geff/lineage.geff",
+				new RelatedObject( "geff", "lineage.geff" ).resolve( "core.geff/tracklet.geff" ) );
+	}
+
+	@Test
+	@DisplayName( "Sibling path climbs out of the geff group" )
+	void testSiblingPath()
+	{
+		final RelatedObject labels = new RelatedObject( "labels", "../segmentation/" );
+		assertEquals( "segmentation", labels.resolve( "core.geff" ) );
+		assertEquals( "raw", new RelatedObject( "image", "../raw/" ).resolve( "tracking_graph.geff" ) );
+	}
+
+	@Test
+	@DisplayName( "At the container root, .. climbs above the container" )
+	void testRootClimbsAbove()
+	{
+		final RelatedObject labels = new RelatedObject( "labels", "../segmentation/" );
+		assertEquals( "../segmentation", labels.resolve( "/" ) );
+		assertEquals( "../segmentation", labels.resolve( null ) );
+		assertEquals( "../segmentation", labels.resolve( "" ) );
+	}
+
+	@Test
+	@DisplayName( "Multiple .. segments and nested geff groups" )
+	void testMultipleUpSegments()
+	{
+		final RelatedObject ro = new RelatedObject( "labels", "../../segmentation/" );
+		assertEquals( "segmentation", ro.resolve( "core.geff/tracklet.geff" ) );
+		assertEquals( "../segmentation", ro.resolve( "core.geff" ) );
+	}
+
+	@Test
+	@DisplayName( "Noise segments are normalized" )
+	void testNormalization()
+	{
+		final RelatedObject ro = new RelatedObject( "geff", "./tracklet.geff" );
+		assertEquals( "core.geff/tracklet.geff", ro.resolve( "/core.geff/" ) );
+		assertEquals( "core.geff/tracklet.geff", ro.resolve( "./core.geff" ) );
+	}
+
+	@Test
+	@DisplayName( "Null or empty path resolves to null" )
+	void testNullPath()
+	{
+		assertNull( new RelatedObject( "image", null ).resolve( "core.geff" ) );
+		assertNull( new RelatedObject( "image", "" ).resolve( "core.geff" ) );
+	}
+}
