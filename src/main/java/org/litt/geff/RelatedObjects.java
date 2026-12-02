@@ -47,7 +47,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects labels( final String path, final String nodeProp )
 	{
-		add( new RelatedObject( RelatedObject.TYPE_LABELS, path, nodeProp ) );
+		add( RelatedObject.labels( path, nodeProp ) );
 		return this;
 	}
 
@@ -63,7 +63,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects image( final String path )
 	{
-		add( new RelatedObject( RelatedObject.TYPE_IMAGE, path ) );
+		add( RelatedObject.image( path ) );
 		return this;
 	}
 
@@ -78,7 +78,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects geff( final String path )
 	{
-		add( new RelatedObject( RelatedObject.TYPE_GEFF, path ) );
+		add( RelatedObject.geff( path ) );
 		return this;
 	}
 
@@ -103,7 +103,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects geff( final String path, final String nodeProp )
 	{
-		add( new RelatedObject( RelatedObject.TYPE_GEFF, path, nodeProp ) );
+		add( RelatedObject.geff( path, nodeProp ) );
 		return this;
 	}
 

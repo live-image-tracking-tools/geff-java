@@ -81,7 +81,7 @@ GeffMetadata coreMetadata = GeffMetadata.builder()
         .build();
 ```
 
-The `node_prop` semantics: it names a node property of the **outer** graph whose values are the node ids of the **inner** graph. Node *i* of the core graph (a detection, `tracklet_id = 1`) maps to node 1 of the tracklet graph (the tracklet), which carries its own properties. Note the path: the nested graph lives **inside** the geff group, so the path is bare, `tracklet.geff`, without the `../` of the sibling objects of step 9.
+The `node_prop` semantics: it names a node property of the **outer** graph whose values are the node ids of the **inner** graph. Node *i* of the core graph (a detection, `tracklet_id = 1`) maps to node 1 of the tracklet graph (the tracklet), which carries its own properties. Note the path: the nested graph lives **inside** the geff group, so the path is bare, `tracklet.geff`, without the `../` of the sibling objects of step 9. As in step 9, the `RelatedObjects` collection factory delegates to `RelatedObject.geff( path, nodeProp )`, which builds the single entry when you assemble the collection another way.
 
 The tracklet graph repeats the trick one level down, linking to the lineage graph through `lineage_id`:
 

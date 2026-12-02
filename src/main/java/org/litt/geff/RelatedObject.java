@@ -113,6 +113,72 @@ public class RelatedObject
 		this.nodeProp = nodeProp;
 	}
 
+	/**
+	 * Creates a label image related object ({@link #TYPE_LABELS}).
+	 *
+	 * @param path
+	 *            the path of the label image, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention)
+	 * @param nodeProp
+	 *            the node property storing the label of each node in the
+	 *            label image, typically the special {@code seg_id} property
+	 *            of the specification
+	 * @return a new labels related object.
+	 */
+	public static RelatedObject labels( final String path, final String nodeProp )
+	{
+		return new RelatedObject( TYPE_LABELS, path, nodeProp );
+	}
+
+	/**
+	 * Creates a raw image related object ({@link #TYPE_IMAGE}).
+	 *
+	 * @param path
+	 *            the path of the image, relative to the geff directory (see
+	 *            {@link RelatedObject} for the exact convention)
+	 * @return a new image related object.
+	 */
+	public static RelatedObject image( final String path )
+	{
+		return new RelatedObject( TYPE_IMAGE, path );
+	}
+
+	/**
+	 * Creates a nested geff related object ({@link #TYPE_GEFF}, GEFFception)
+	 * without a node property mapping — the mapping is optional.
+	 *
+	 * @param path
+	 *            the path of the nested geff, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention)
+	 * @return a new geff related object.
+	 */
+	public static RelatedObject geff( final String path )
+	{
+		return new RelatedObject( TYPE_GEFF, path );
+	}
+
+	/**
+	 * Creates a nested geff related object ({@link #TYPE_GEFF}, GEFFception),
+	 * mapping the nodes of the declaring graph to the nodes of the nested
+	 * one: the values of {@code nodeProp} are the node ids of the nested
+	 * geff, so node {@code i} of this graph maps to the node with id
+	 * {@code nodeProp(i)} of the nested graph. The property is typically a
+	 * track or lineage id, for properties that apply to an entire tracklet
+	 * or lineage rather than to an individual node.
+	 *
+	 * @param path
+	 *            the path of the nested geff, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention)
+	 * @param nodeProp
+	 *            the node property of this graph whose values are the node
+	 *            ids of the nested geff
+	 * @return a new geff related object.
+	 */
+	public static RelatedObject geff( final String path, final String nodeProp )
+	{
+		return new RelatedObject( TYPE_GEFF, path, nodeProp );
+	}
+
 	public String getType()
 	{
 		return type;

@@ -99,6 +99,27 @@ public class RelatedObjectTest
 	}
 
 	@Test
+	@DisplayName( "Static factories build the right type and fields" )
+	void testStaticFactories()
+	{
+		final RelatedObject labels = RelatedObject.labels( "../segmentation/", "seg_id" );
+		assertTrue( labels.isLabels() );
+		assertEquals( "seg_id", labels.getNodeProp() );
+
+		final RelatedObject image = RelatedObject.image( "../raw/" );
+		assertTrue( image.isImage() );
+		assertNull( image.getNodeProp() );
+
+		final RelatedObject geffNoMapping = RelatedObject.geff( "lineage.geff" );
+		assertTrue( geffNoMapping.isGeff() );
+		assertNull( geffNoMapping.getNodeProp() );
+
+		final RelatedObject geff = RelatedObject.geff( "tracklet.geff", "tracklet_id" );
+		assertTrue( geff.isGeff() );
+		assertEquals( "tracklet_id", geff.getNodeProp() );
+	}
+
+	@Test
 	@DisplayName( "Type predicates and constants match the RelatedObjects factories" )
 	void testTypePredicates()
 	{
