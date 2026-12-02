@@ -112,6 +112,17 @@ public class Tutorial09RelatedObjects
 			}
 
 			/*
+			 * The declared paths are relative to the geff group. Here the geff
+			 * group is the container root, so resolve() keeps the leading
+			 * "..": the label image and the raw image sit NEXT TO the
+			 * container, in samples/tutorial/ — a geff group nested inside a
+			 * shared top-level zarr group would resolve them to siblings
+			 * inside it (see step 10).
+			 */
+			final RelatedObject labelsRo = readMetadata.getRelatedObjects().getLabels().get( 0 );
+			System.out.println( "The segmentation resolves to: " + labelsRo.resolve( null ) );
+
+			/*
 			 * The seg_id property is what links the nodes to the labels of the
 			 * label image: node i belongs to the object of label seg_id(i) in
 			 * the frame of time t(i). The labels are scoped per time point: the

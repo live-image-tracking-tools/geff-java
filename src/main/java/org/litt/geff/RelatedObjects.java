@@ -34,14 +34,15 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * property.
 	 *
 	 * @param path
-	 *            Path of the labels within the zarr group, relative to the
-	 *            geff zarr-attributes file. It is strongly recommended all
-	 *            related objects are stored as siblings of the geff group
-	 *            within the top-level zarr group.
+	 *            Path of the labels, relative to the geff directory (see
+	 *            {@link RelatedObject} for the exact convention). It is
+	 *            strongly recommended all related objects are stored as
+	 *            siblings of the geff group within the top-level zarr group.
 	 * @param nodeProp
 	 *            Node property that links the labels to the nodes of the
-	 *            graph, e.g. the property storing the label value of each
-	 *            node.
+	 *            graph: the property storing the label of each node in the
+	 *            label image, typically the special {@code seg_id} property
+	 *            of the specification.
 	 * @return this RelatedObjects instance for method chaining.
 	 */
 	public RelatedObjects labels( final String path, final String nodeProp )
@@ -54,10 +55,10 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * Add a related object of type 'image' with the specified path.
 	 *
 	 * @param path
-	 *            Path of the image within the zarr group, relative to the
-	 *            geff zarr-attributes file. It is strongly recommended all
-	 *            related objects are stored as siblings of the geff group
-	 *            within the top-level zarr group.
+	 *            Path of the image, relative to the geff directory (see
+	 *            {@link RelatedObject} for the exact convention). It is
+	 *            strongly recommended all related objects are stored as
+	 *            siblings of the geff group within the top-level zarr group.
 	 * @return this RelatedObjects instance for method chaining.
 	 */
 	public RelatedObjects image( final String path )
@@ -71,8 +72,8 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * GEFFception (a geff file nested within another one).
 	 *
 	 * @param path
-	 *            Path of the nested geff file within the zarr group, relative
-	 *            to the geff zarr-attributes file.
+	 *            Path of the nested geff file, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention).
 	 * @return this RelatedObjects instance for method chaining.
 	 */
 	public RelatedObjects geff( final String path )
@@ -93,8 +94,8 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * entire tracklet or lineage rather than to an individual node.
 	 *
 	 * @param path
-	 *            Path of the nested geff file within the zarr group, relative
-	 *            to the geff zarr-attributes file.
+	 *            Path of the nested geff file, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention).
 	 * @param nodeProp
 	 *            Node property of this graph that maps its nodes to the node
 	 *            ids of the nested geff file.

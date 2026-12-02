@@ -12,13 +12,21 @@ import com.google.gson.annotations.SerializedName;
  * associated with the graph. The types {@code labels}, {@code image} and
  * {@code geff} have a defined meaning; other types are also allowed.
  * <p>
- * Paths are relative to the geff attributes file, and it is strongly
- * recommended all related objects are stored as siblings of the geff group
- * within the top-level zarr group.
+ * Paths are relative to the geff directory — the group that holds the graph
+ * and its geff attribute — with POSIX-style separators (see the "Tips and
+ * Tricks" page of the GEFF documentation): a bare path designates a group
+ * <em>inside</em> the geff group (a nested geff), while a path starting with
+ * {@code ..} climbs out of it (an object stored next to the graph). The
+ * convention is that all related objects are siblings of the geff group
+ * within the top-level zarr group. Use {@link #resolve(String)} to resolve a
+ * path against a geff group.
  *
  * @see <a href=
  *      "https://liveimagetrackingtools.org/geff/latest/specification/">GEFF
  *      specification</a>
+ * @see <a href=
+ *      "https://liveimagetrackingtools.org/geff/main/tips-and-tricks/">Relative
+ *      paths in the GEFF documentation</a>
  * @author Jean-Yves Tinevez
  */
 public class RelatedObject
@@ -40,17 +48,27 @@ public class RelatedObject
 	private String type;
 
 	/**
-	 * Path of the related object within the zarr group, relative to the geff
-	 * attributes file.
+	 * Path of the related object, relative to the geff directory (see the
+	 * class javadoc for the exact convention). Required by the GEFF schema.
+	 * See {@link #resolve(String)} to resolve it against a geff group.
 	 */
 	@SerializedName( "path" )
 	private String path;
 
 	/**
-	 * The node property that links the related object to the nodes of the
-	 * graph. Before geff-spec v1.2.1, this field was called {@code
-	 * label_prop}; both names are accepted when reading, and {@code node_prop}
-	 * is written.
+	 * The node property that links this related object to the nodes of the
+	 * graph. Its meaning depends on the type: for a {@link #TYPE_LABELS}
+	 * object it is the node property that specifies the label of each node in
+	 * the label image (typically the special {@code seg_id} property, whose
+	 * values need not be unique across time points); for a {@link #TYPE_GEFF}
+	 * object its values are the node ids of the nested geff — typically a
+	 * track or lineage id, so that properties computed for an entire tracklet
+	 * or lineage live in the nested graph instead of being duplicated on
+	 * every node. It has no meaning for an {@link #TYPE_IMAGE} object. The
+	 * schema does not require it for any type: a nested geff without a
+	 * mapping is allowed. Before geff-spec v1.2.1, this field was called
+	 * {@code label_prop}; both names are accepted when reading, and
+	 * {@code node_prop} is written.
 	 */
 	@SerializedName( value = "node_prop", alternate = { "label_prop" } )
 	private String nodeProp;
@@ -149,8 +167,9 @@ public class RelatedObject
 	}
 
 	/**
-	 * Returns the node property that links the related object to the nodes of
-	 * the graph, or {@code null} if there is none.
+	 * Returns the node property that links this related object to the nodes
+	 * of the graph (see the field javadoc for its per-type meaning), or
+	 * {@code null} if there is none.
 	 *
 	 * @return the node property name, or {@code null}.
 	 */

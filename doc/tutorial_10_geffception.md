@@ -150,7 +150,7 @@ and the tracklet metadata, one level down, mirrors it:
 
 ### Reading back, following the chain
 
-The related objects of type `geff` are found with `getGeffObjects()`. The path of a related object is relative to the geff group: from `core.geff`, the path `tracklet.geff` resolves to `core.geff/tracklet.geff` . The chain is followed by string concatenation:
+The related objects of type `geff` are found with `getGeffObjects()`. The path of a related object is relative to the geff group: from `core.geff`, the path `tracklet.geff` resolves to `core.geff/tracklet.geff`. The chain is followed with `RelatedObject.resolve( geffGroup )`, which turns the declared path into a group path directly usable by the readers — a bare path goes *inside* the geff group, and the two hops of the chain are just two `resolve` calls:
 
 ```java
 GeffMetadata coreMetadataRead = GeffMetadata.readFromN5( n5, "core.geff" );
@@ -159,10 +159,13 @@ RelatedObject coreRo = coreMetadataRead.getRelatedObjects().getGeffObjects().get
 GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
 // ... x, y, t, tracklet_id fetched as in step 9 ...
 
-String trackletGroup = "core.geff/" + coreRo.getPath();
+String trackletGroup = coreRo.resolve( "core.geff" );
 GeffMetadata trackletMetadataRead = GeffMetadata.readFromN5( n5, trackletGroup );
 GeffProperties trackletProps = IoUtils.loadProperties( n5, ElementType.NODE, trackletGroup );
 // ... lineage_id, n_nodes fetched as in step 9 ...
+
+RelatedObject trackletRo = trackletMetadataRead.getRelatedObjects().getGeffObjects().get( 0 );
+String lineageGroup = trackletRo.resolve( trackletGroup );
 ```
 
 With the two graphs in hand, the joins are plain maps: tracklet id → lineage id and size, then lineage id → tracklet count. The read-back of the tutorial follows the chain from each detection to its lineage:
