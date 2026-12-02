@@ -82,6 +82,31 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	}
 
 	/**
+	 * Add a related object of type 'geff' with the specified path and node
+	 * property, for GEFFception (a geff file nested within another one),
+	 * mapping the nodes of this graph to the nodes of the nested one.
+	 * <p>
+	 * The node property of this graph is the one whose values are the node
+	 * ids of the nested geff file: node {@code i} of this graph maps to the
+	 * node with id {@code nodeProp(i)} of the nested graph. The property is
+	 * typically a track or lineage id, for properties that apply to an
+	 * entire tracklet or lineage rather than to an individual node.
+	 *
+	 * @param path
+	 *            Path of the nested geff file within the zarr group, relative
+	 *            to the geff zarr-attributes file.
+	 * @param nodeProp
+	 *            Node property of this graph that maps its nodes to the node
+	 *            ids of the nested geff file.
+	 * @return this RelatedObjects instance for method chaining.
+	 */
+	public RelatedObjects geff( final String path, final String nodeProp )
+	{
+		add( new RelatedObject( "geff", path, nodeProp ) );
+		return this;
+	}
+
+	/**
 	 * Returns all the related objects of this collection.
 	 *
 	 * @return an unmodifiable view of the related objects.
