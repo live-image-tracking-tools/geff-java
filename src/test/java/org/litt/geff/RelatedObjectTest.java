@@ -27,8 +27,10 @@ package org.litt.geff;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -94,6 +96,28 @@ public class RelatedObjectTest
 	{
 		assertNull( new RelatedObject( "image", null ).resolve( "core.geff" ) );
 		assertNull( new RelatedObject( "image", "" ).resolve( "core.geff" ) );
+	}
+
+	@Test
+	@DisplayName( "Type predicates and constants match the RelatedObjects factories" )
+	void testTypePredicates()
+	{
+		assertTrue( new RelatedObject( RelatedObject.TYPE_LABELS, "../segmentation/" ).isLabels() );
+		assertTrue( new RelatedObject( RelatedObject.TYPE_IMAGE, "../raw/" ).isImage() );
+		assertTrue( new RelatedObject( RelatedObject.TYPE_GEFF, "lineage.geff" ).isGeff() );
+
+		final RelatedObject other = new RelatedObject( "my-object", "elsewhere/" );
+		assertFalse( other.isLabels() );
+		assertFalse( other.isImage() );
+		assertFalse( other.isGeff() );
+
+		final RelatedObjects objects = new RelatedObjects()
+				.image( "../raw/" )
+				.labels( "../segmentation/", "seg_id" )
+				.geff( "lineage.geff", "tracklet_id" );
+		assertTrue( objects.getObjects().get( 0 ).isImage() );
+		assertTrue( objects.getObjects().get( 1 ).isLabels() );
+		assertTrue( objects.getObjects().get( 2 ).isGeff() );
 	}
 
 	@Test

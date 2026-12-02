@@ -46,7 +46,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects labels( final String path, final String nodeProp )
 	{
-		add( new RelatedObject( "labels", path, nodeProp ) );
+		add( new RelatedObject( RelatedObject.TYPE_LABELS, path, nodeProp ) );
 		return this;
 	}
 
@@ -62,7 +62,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects image( final String path )
 	{
-		add( new RelatedObject( "image", path ) );
+		add( new RelatedObject( RelatedObject.TYPE_IMAGE, path ) );
 		return this;
 	}
 
@@ -77,7 +77,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects geff( final String path )
 	{
-		add( new RelatedObject( "geff", path ) );
+		add( new RelatedObject( RelatedObject.TYPE_GEFF, path ) );
 		return this;
 	}
 
@@ -102,7 +102,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public RelatedObjects geff( final String path, final String nodeProp )
 	{
-		add( new RelatedObject( "geff", path, nodeProp ) );
+		add( new RelatedObject( RelatedObject.TYPE_GEFF, path, nodeProp ) );
 		return this;
 	}
 
@@ -123,7 +123,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public List< RelatedObject > getImages()
 	{
-		return stream().filter( obj -> "image".equals( obj.getType() ) ).collect( Collectors.toList() );
+		return stream().filter( obj -> RelatedObject.TYPE_IMAGE.equals( obj.getType() ) ).collect( Collectors.toList() );
 	}
 
 	/**
@@ -133,7 +133,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public List< RelatedObject > getLabels()
 	{
-		return stream().filter( obj -> "labels".equals( obj.getType() ) ).collect( Collectors.toList() );
+		return stream().filter( obj -> RelatedObject.TYPE_LABELS.equals( obj.getType() ) ).collect( Collectors.toList() );
 	}
 
 	/**
@@ -143,7 +143,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public List< RelatedObject > getGeffObjects()
 	{
-		return stream().filter( obj -> "geff".equals( obj.getType() ) ).collect( Collectors.toList() );
+		return stream().filter( obj -> RelatedObject.TYPE_GEFF.equals( obj.getType() ) ).collect( Collectors.toList() );
 	}
 
 	/**
