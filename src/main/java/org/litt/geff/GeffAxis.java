@@ -69,6 +69,8 @@ public class GeffAxis
 	// Common units
 	public static final String UNIT_SECOND = "second";
 
+	public static final String UNIT_FRAME = "frame";
+
 	public static final String UNIT_MICROMETER = "micrometer";
 
 	public static final String UNIT_PIXEL = "pixel";
