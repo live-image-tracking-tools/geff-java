@@ -117,6 +117,28 @@ public class GeffMetadataTest
 	}
 
 	@Test
+	@DisplayName( "Test related objects are validated by metadata.validate()" )
+	void testRelatedObjectsValidation()
+	{
+		final GeffMetadata metadata = new GeffMetadata( "1.3", true );
+
+		// A related object with a node_prop on an image is invalid: the
+		// metadata validation must surface it.
+		final RelatedObjects invalidObjects = new RelatedObjects()
+				.image( "../raw/" )
+				.geff( "lineage.geff" );
+		invalidObjects.getObjects().get( 0 ).setNodeProp( "seg_id" );
+		metadata.setRelatedObjects( invalidObjects );
+		assertThrows( IllegalArgumentException.class, metadata::validate );
+
+		// Valid related objects pass.
+		metadata.setRelatedObjects( new RelatedObjects()
+				.image( "../raw/" )
+				.labels( "../segmentation/", "seg_id" ) );
+		assertDoesNotThrow( metadata::validate );
+	}
+
+	@Test
 	@DisplayName( "Test development version format support" )
 	void testDevelopmentVersionSupport()
 	{

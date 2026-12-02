@@ -820,6 +820,11 @@ public class GeffMetadata
 			displayHints.validate();
 		checkDisplayHints();
 
+		// Check the related objects if provided
+		if ( relatedObjects != null )
+			for ( final RelatedObject relatedObject : relatedObjects )
+				relatedObject.validate();
+
 		// Check mesh metadata consistency if provided
 		checkMesh();
 	}
