@@ -24,10 +24,17 @@ import com.google.gson.annotations.SerializedName;
 public class RelatedObject
 {
 
+	// Defined types
+	public static final String TYPE_LABELS = "labels";
+
+	public static final String TYPE_IMAGE = "image";
+
+	public static final String TYPE_GEFF = "geff";
+
 	/**
-	 * The type of the related object: {@code labels} for label images,
-	 * {@code image} for raw images, {@code geff} for GEFFception (a nested
-	 * geff file), or any other application-defined type.
+	 * The type of the related object: {@link #TYPE_LABELS} for label images,
+	 * {@link #TYPE_IMAGE} for raw images, {@link #TYPE_GEFF} for GEFFception
+	 * (a nested geff file), or any other application-defined type.
 	 */
 	@SerializedName( "type" )
 	private String type;
@@ -96,6 +103,39 @@ public class RelatedObject
 	public void setType( final String type )
 	{
 		this.type = type;
+	}
+
+	/**
+	 * Returns whether this related object is a label image
+	 * ({@link #TYPE_LABELS}).
+	 *
+	 * @return {@code true} if this is a labels object.
+	 */
+	public boolean isLabels()
+	{
+		return TYPE_LABELS.equals( type );
+	}
+
+	/**
+	 * Returns whether this related object is a raw image
+	 * ({@link #TYPE_IMAGE}).
+	 *
+	 * @return {@code true} if this is an image object.
+	 */
+	public boolean isImage()
+	{
+		return TYPE_IMAGE.equals( type );
+	}
+
+	/**
+	 * Returns whether this related object is a nested geff
+	 * ({@link #TYPE_GEFF}, GEFFception).
+	 *
+	 * @return {@code true} if this is a geff object.
+	 */
+	public boolean isGeff()
+	{
+		return TYPE_GEFF.equals( type );
 	}
 
 	public String getPath()
@@ -197,7 +237,7 @@ public class RelatedObject
 		if ( path == null || path.trim().isEmpty() )
 			throw new IllegalArgumentException( "Related object path cannot be null or empty." );
 
-		if ( nodeProp != null && !nodeProp.trim().isEmpty() && "image".equals( type ) )
+		if ( nodeProp != null && !nodeProp.trim().isEmpty() && TYPE_IMAGE.equals( type ) )
 			throw new IllegalArgumentException( "Related object of type '" + type
 					+ "' cannot have a node_prop: images are not linked to the graph through a node property." );
 	}
