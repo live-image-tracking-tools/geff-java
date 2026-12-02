@@ -1,5 +1,8 @@
 package org.litt.geff;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
 import java.util.Objects;
 
 import com.google.gson.annotations.SerializedName;
@@ -119,6 +122,64 @@ public class RelatedObject
 	public void setNodeProp( final String nodeProp )
 	{
 		this.nodeProp = nodeProp;
+	}
+
+	/**
+	 * Resolves the path of this related object against the geff group it is
+	 * declared in, following the convention of the GEFF specification: the path
+	 * is relative to the geff directory. A bare path designates a group
+	 * <em>inside</em> the geff group (the GEFFception case: a nested geff); a
+	 * path starting with {@code ..} climbs out of the geff group, into the
+	 * group that contains it (the sibling case: a label image or raw image
+	 * stored next to the graph).
+	 * <p>
+	 * Examples, with a geff group {@code "core.geff"}:
+	 *
+	 * <pre>{@code
+	 * new RelatedObject( "geff", "tracklet.geff" ).resolve( "core.geff" )
+	 *     → "core.geff/tracklet.geff"
+	 * new RelatedObject( "labels", "../segmentation/" ).resolve( "core.geff" )
+	 *     → "segmentation"
+	 * new RelatedObject( "labels", "../segmentation/" ).resolve( "/" )
+	 *     → "../segmentation"    (the container root is the geff group)
+	 * }</pre>
+	 *
+	 * @param geffGroup
+	 *            the geff group the related object is declared in, relative to
+	 *            the container root; {@code null}, the empty string or
+	 *            {@code "/"} for the container root itself
+	 * @return the resolved path, relative to the container root, or
+	 *         {@code null} if this related object has no path.
+	 */
+	public String resolve( final String geffGroup )
+	{
+		if ( path == null || path.isEmpty() )
+			return null;
+
+		// The base: the geff group, normalized. Null, empty or "/" is the
+		// container root.
+		final Deque< String > segments = new ArrayDeque<>();
+		if ( geffGroup != null && !geffGroup.isEmpty() && !geffGroup.equals( "/" ) )
+			Arrays.stream( geffGroup.split( "/" ) )
+					.filter( s -> !s.isEmpty() && !s.equals( "." ) )
+					.forEach( segments::addLast );
+
+		// Apply the object path to it, segment by segment.
+		for ( final String segment : path.split( "/" ) )
+		{
+			if ( segment.isEmpty() || segment.equals( "." ) )
+				continue;
+			if ( segment.equals( ".." ) )
+			{
+				if ( segments.isEmpty() )
+					segments.addLast( ".." ); // Climbs above the container.
+				else
+					segments.removeLast();
+			}
+			else
+				segments.addLast( segment );
+		}
+		return String.join( "/", segments );
 	}
 
 	@Override
