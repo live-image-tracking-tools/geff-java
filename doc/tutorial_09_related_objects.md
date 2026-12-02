@@ -41,7 +41,7 @@ final GeffMetadata metadata = writer.newMetadataBuilder()
 
 - `.image( path )`: the raw image the tracking was computed on;
 - `.labels( path, nodeProp )` : a label image: `path` points to it, and `nodeProp` names the node property whose value is the label in that image (here, the literal `seg_id` of the specification);
-- `.geff( path )` : a nested geff file ("GEFFception", see later).
+- `.geff( path )` : a nested geff file — GEFFception, the subject of step 10; the 2-argument overload `.geff( path, nodeProp )` also names the property that maps this graph's nodes to the nested graph's node ids;
 
 The paths are stored verbatim, and are **relative to the geff group**, the folder that holds the graph. The specification's canonical layout puts everything under a shared top-level zarr group, with the related objects as siblings of the geff group:
 
