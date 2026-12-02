@@ -31,13 +31,6 @@ import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToIntArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeBooleanArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeByteArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeFloatArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeIntArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeShortArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableBooleanFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableByteFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
@@ -52,9 +45,6 @@ import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.GeffPropertyType;
 import org.litt.geff.props.ImgBacked;
-import org.litt.geff.props.Maybe.MaybeDoubleArray;
-import org.litt.geff.props.Maybe.MaybeFloatArray;
-import org.litt.geff.props.Maybe.MaybeLongArray;
 import org.litt.geff.props.PropertyAdapter;
 import org.litt.geff.props.PropertyAdapters;
 import org.litt.geff.props.StringAsVarLengthPropertyAdapter;
@@ -108,7 +98,7 @@ import net.imglib2.view.Views;
  *     new GeffPropertyWriter<>(nodes, NODE)
  *             .id(Node::id, "<u8")
  *             .add("x", Node::x)                            // scalar
- *             .add("y", node -> new MaybeDouble(node.y()))  // scalar, optional
+ *             .add("y", Node::y)                            // scalar, optional (null = missing)
  *             .add("doublePos", Node::doublePos, 2)         // fixed-length (2)
  *             .add("floatPos", Node::floatPos)              // var-length
  *             .add("name", Node::toString)                  // converted to var-length uint8
@@ -139,9 +129,11 @@ import net.imglib2.view.Views;
  *     dimensions are the imglib2 ones (fastest dimension first, e.g. {@code
  *     {2, n_points}}), as everywhere when a Zarr array enters the imglib2
  *     world;</li>
- * <li>an accessor returning one of the {@link org.litt.geff.props.Maybe} types
+ * <li>a nullable accessor — one that returns {@code null} for an element —
  *     yields an optional property, which additionally writes a {@code missing}
- *     dataset;</li>
+ *     dataset. This covers boxed scalar accessors ({@code Double},
+ *     {@code Integer}, ...), array accessors ({@code double[]}, ...), and the
+ *     {@code Maybe}-returning accessors for strings;</li>
  * <li>an accessor returning {@code String} is encoded as UTF-8 and stored as a
  *     var-length {@code uint8} property.</li>
  * </ul>
@@ -286,6 +278,21 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableDoubleFunction<O> supplier, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableBooleanFunction<O> supplier, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
 
+    /*
+     * Array accessors, in three flavors:
+     * - no length argument: var-length vector (each element its own array).
+     * - with an int length: fixed-length vector (all elements the same size).
+     * - with numDimensions and a dims function: n-dimensional var-length
+     *   (polygons, meshes...).
+     *
+     * Array accessors are nullable: a null array means the property is
+     * missing for that element (it is recorded in the missing mask, which is
+     * not written at all if no element is missing). The dims function of the
+     * n-dimensional flavor is not called for missing elements. A zero-length
+     * array means the element is present with an empty entry — never use null
+     * for that.
+     */
+
     public GeffPropertyWriter<O> add(final String identifier, final ToByteArrayFunction<O> supplier)    {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToShortArrayFunction<O> supplier)   {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToIntArrayFunction<O> supplier)     {return add(identifier, supplier, null);}
@@ -318,37 +325,9 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier, final int length, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToBooleanArrayFunction<O> supplier, final int length, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteArrayFunction<O> supplier)    {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortArrayFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntArrayFunction<O> supplier)     {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongArrayFunction<O> supplier)    {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatArrayFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier)  {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier) {return add(identifier, supplier, null);}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final String typestr)     {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final int length)    {return add(identifier, supplier, length, (String) null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final int length)   {return add(identifier, supplier, length, (String) null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final int length)     {return add(identifier, supplier, length, (String) null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final int length)    {return add(identifier, supplier, length, (String) null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final int length)   {return add(identifier, supplier, length, (String) null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int length)  {return add(identifier, supplier, length, (String) null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int length) {return add(identifier, supplier, length, (String) null);}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final int length, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final int length, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final int length, final String typestr)     {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final int length, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final int length, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int length, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int length, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, length), typestr);}
 
     // n-dimensional var-length: flat array accessor + per-element dims function.
 
@@ -368,21 +347,7 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims)    {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims)   {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims)     {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims)    {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims)   {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims)  {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims) {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims));}
 
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeByteArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeShortArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeIntArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)     {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeLongArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeFloatArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
 
     // ------------------------------------------------------------------------
     // Mesh facade
@@ -421,8 +386,8 @@ public class GeffPropertyWriter<O> {
 	 * Per the mesh specification, meshes define 3D shapes: each element's
 	 * vertices accessor must return the interleaved x, y, z coordinates of V
 	 * vertices ({@code V*3} values), its triangles accessor the {@code T*3}
-	 * vertex indices of T triangles. An element whose accessors return a
-	 * missing {@code Maybe} simply has no mesh; all mesh properties must be
+	 * vertex indices of T triangles. An element whose accessors return
+	 * {@code null} simply has no mesh; all mesh properties must be
 	 * missing together for such elements (checked at write time, along with the
 	 * other mesh rules: at least 3 vertices, at least 1 triangle, triangle
 	 * indices in bounds and distinct, normals matching the shape of their
@@ -440,24 +405,27 @@ public class GeffPropertyWriter<O> {
 	 *
 	 * @param vertices
 	 *            accessor returning the per-element vertices array ({@code
-	 *            MaybeFloatArray} or a missing one); must not be {@code null}
-	 * @param triangles
-	 *            accessor returning the per-element triangle indices array;
+	 *            float[]} or {@code null} when this element has no mesh);
 	 *            must not be {@code null}
+	 * @param triangles
+	 *            accessor returning the per-element triangle indices array
+	 *            ({@code long[]} or {@code null}); must not be {@code null}
 	 * @param vertexNormals
-	 *            accessor returning the per-element vertex normals array, or
-	 *            {@code null} to not register vertex normals at all
+	 *            accessor returning the per-element vertex normals array ({@code
+	 *            float[]} or {@code null}), or {@code null} to not register
+	 *            vertex normals at all
 	 * @param triangleNormals
-	 *            accessor returning the per-element triangle normals array, or
-	 *            {@code null} to not register triangle normals at all
+	 *            accessor returning the per-element triangle normals array ({@code
+	 *            float[]} or {@code null}), or {@code null} to not register
+	 *            triangle normals at all
 	 * @return the {@code MeshMetadata} to attach to the graph's
 	 *         {@code GeffMetadata}
 	 */
     public MeshMetadata addMesh(
-            final ToMaybeFloatArrayFunction<O> vertices,
-            final ToMaybeLongArrayFunction<O> triangles,
-            final ToMaybeFloatArrayFunction<O> vertexNormals,
-            final ToMaybeFloatArrayFunction<O> triangleNormals )
+            final ToFloatArrayFunction<O> vertices,
+            final ToLongArrayFunction<O> triangles,
+            final ToFloatArrayFunction<O> vertexNormals,
+            final ToFloatArrayFunction<O> triangleNormals )
     {
 		if ( elementType == ElementType.EDGE )
 			throw new IllegalArgumentException( "Meshes are node properties: a mesh cannot be registered on an edge writer." );
@@ -466,12 +434,12 @@ public class GeffPropertyWriter<O> {
         if ( triangles == null )
             throw new IllegalArgumentException( "The mesh triangles accessor must not be null." );
 
-        add( MESH_VERTICES_PROP, vertices, 2, o -> new long[] { maybeFloatLength( vertices.apply( o ) ) / 3, 3 }, null );
-        add( MESH_TRIANGLES_PROP, triangles, 2, o -> new long[] { maybeLongLength( triangles.apply( o ) ) / 3, 3 }, MESH_TRIANGLES_DTYPE );
+        add( MESH_VERTICES_PROP, vertices, 2, o -> new long[] { nullableLength( vertices.apply( o ) ) / 3, 3 }, null );
+        add( MESH_TRIANGLES_PROP, triangles, 2, o -> new long[] { nullableLength( triangles.apply( o ) ) / 3, 3 }, MESH_TRIANGLES_DTYPE );
         if ( vertexNormals != null )
-            add( MESH_VERTEX_NORMALS_PROP, vertexNormals, 2, o -> new long[] { maybeFloatLength( vertexNormals.apply( o ) ) / 3, 3 }, null );
+            add( MESH_VERTEX_NORMALS_PROP, vertexNormals, 2, o -> new long[] { nullableLength( vertexNormals.apply( o ) ) / 3, 3 }, null );
         if ( triangleNormals != null )
-            add( MESH_TRIANGLE_NORMALS_PROP, triangleNormals, 2, o -> new long[] { maybeFloatLength( triangleNormals.apply( o ) ) / 3, 3 }, null );
+            add( MESH_TRIANGLE_NORMALS_PROP, triangleNormals, 2, o -> new long[] { nullableLength( triangleNormals.apply( o ) ) / 3, 3 }, null );
 
         meshMetadata = new MeshMetadata( MESH_VERTICES_PROP, MESH_TRIANGLES_PROP,
                 vertexNormals == null ? null : MESH_VERTEX_NORMALS_PROP,
@@ -480,50 +448,50 @@ public class GeffPropertyWriter<O> {
     }
 
     /**
-     * Register a mesh with vertex normals only. See {@link #addMesh(ToMaybeFloatArrayFunction,
-     * ToMaybeLongArrayFunction, ToMaybeFloatArrayFunction, ToMaybeFloatArrayFunction)}.
+     * Register a mesh with vertex normals only. See {@link #addMesh(ToFloatArrayFunction,
+     * ToLongArrayFunction, ToFloatArrayFunction, ToFloatArrayFunction)}.
      */
     public MeshMetadata addMesh(
-            final ToMaybeFloatArrayFunction<O> vertices,
-            final ToMaybeLongArrayFunction<O> triangles,
-            final ToMaybeFloatArrayFunction<O> vertexNormals )
+            final ToFloatArrayFunction<O> vertices,
+            final ToLongArrayFunction<O> triangles,
+            final ToFloatArrayFunction<O> vertexNormals )
     {
         return addMesh( vertices, triangles, vertexNormals, null );
     }
 
     /**
-     * Register a mesh without normals. See {@link #addMesh(ToMaybeFloatArrayFunction,
-     * ToMaybeLongArrayFunction, ToMaybeFloatArrayFunction, ToMaybeFloatArrayFunction)}.
+     * Register a mesh without normals. See {@link #addMesh(ToFloatArrayFunction,
+     * ToLongArrayFunction, ToFloatArrayFunction, ToFloatArrayFunction)}.
      */
     public MeshMetadata addMesh(
-            final ToMaybeFloatArrayFunction<O> vertices,
-            final ToMaybeLongArrayFunction<O> triangles )
+            final ToFloatArrayFunction<O> vertices,
+            final ToLongArrayFunction<O> triangles )
     {
         return addMesh( vertices, triangles, null, null );
     }
 
     /**
-     * {@code double} flavor of {@link #addMesh(ToMaybeFloatArrayFunction,
-     * ToMaybeLongArrayFunction, ToMaybeFloatArrayFunction, ToMaybeFloatArrayFunction)}:
+     * {@code double} flavor of {@link #addMesh(ToFloatArrayFunction,
+     * ToLongArrayFunction, ToFloatArrayFunction, ToFloatArrayFunction)}:
      * the properties are stored with a float64 DType instead of float32.
      */
     public MeshMetadata addMesh(
-            final ToMaybeDoubleArrayFunction<O> vertices,
-            final ToMaybeLongArrayFunction<O> triangles,
-            final ToMaybeDoubleArrayFunction<O> vertexNormals,
-            final ToMaybeDoubleArrayFunction<O> triangleNormals )
+            final ToDoubleArrayFunction<O> vertices,
+            final ToLongArrayFunction<O> triangles,
+            final ToDoubleArrayFunction<O> vertexNormals,
+            final ToDoubleArrayFunction<O> triangleNormals )
     {
         if ( vertices == null )
             throw new IllegalArgumentException( "The mesh vertices accessor must not be null." );
         if ( triangles == null )
             throw new IllegalArgumentException( "The mesh triangles accessor must not be null." );
 
-        add( MESH_VERTICES_PROP, vertices, 2, o -> new long[] { maybeDoubleLength( vertices.apply( o ) ) / 3, 3 }, null );
-        add( MESH_TRIANGLES_PROP, triangles, 2, o -> new long[] { maybeLongLength( triangles.apply( o ) ) / 3, 3 }, MESH_TRIANGLES_DTYPE );
+        add( MESH_VERTICES_PROP, vertices, 2, o -> new long[] { nullableLength( vertices.apply( o ) ) / 3, 3 }, null );
+        add( MESH_TRIANGLES_PROP, triangles, 2, o -> new long[] { nullableLength( triangles.apply( o ) ) / 3, 3 }, MESH_TRIANGLES_DTYPE );
         if ( vertexNormals != null )
-            add( MESH_VERTEX_NORMALS_PROP, vertexNormals, 2, o -> new long[] { maybeDoubleLength( vertexNormals.apply( o ) ) / 3, 3 }, null );
+            add( MESH_VERTEX_NORMALS_PROP, vertexNormals, 2, o -> new long[] { nullableLength( vertexNormals.apply( o ) ) / 3, 3 }, null );
         if ( triangleNormals != null )
-            add( MESH_TRIANGLE_NORMALS_PROP, triangleNormals, 2, o -> new long[] { maybeDoubleLength( triangleNormals.apply( o ) ) / 3, 3 }, null );
+            add( MESH_TRIANGLE_NORMALS_PROP, triangleNormals, 2, o -> new long[] { nullableLength( triangleNormals.apply( o ) ) / 3, 3 }, null );
 
         meshMetadata = new MeshMetadata( MESH_VERTICES_PROP, MESH_TRIANGLES_PROP,
                 vertexNormals == null ? null : MESH_VERTEX_NORMALS_PROP,
@@ -532,41 +500,39 @@ public class GeffPropertyWriter<O> {
     }
 
     /**
-     * Register a mesh with vertex normals only. See {@link #addMesh(ToMaybeDoubleArrayFunction,
-     * ToMaybeLongArrayFunction, ToMaybeDoubleArrayFunction, ToMaybeDoubleArrayFunction)}.
+     * Register a mesh with vertex normals only. See {@link #addMesh(ToDoubleArrayFunction,
+     * ToLongArrayFunction, ToDoubleArrayFunction, ToDoubleArrayFunction)}.
      */
     public MeshMetadata addMesh(
-            final ToMaybeDoubleArrayFunction<O> vertices,
-            final ToMaybeLongArrayFunction<O> triangles,
-            final ToMaybeDoubleArrayFunction<O> vertexNormals )
+            final ToDoubleArrayFunction<O> vertices,
+            final ToLongArrayFunction<O> triangles,
+            final ToDoubleArrayFunction<O> vertexNormals )
     {
         return addMesh( vertices, triangles, vertexNormals, null );
     }
 
     /**
-     * Register a mesh without normals. See {@link #addMesh(ToMaybeDoubleArrayFunction,
-     * ToMaybeLongArrayFunction, ToMaybeDoubleArrayFunction, ToMaybeDoubleArrayFunction)}.
+     * Register a mesh without normals. See {@link #addMesh(ToDoubleArrayFunction,
+     * ToLongArrayFunction, ToDoubleArrayFunction, ToDoubleArrayFunction)}.
      */
     public MeshMetadata addMesh(
-            final ToMaybeDoubleArrayFunction<O> vertices,
-            final ToMaybeLongArrayFunction<O> triangles )
+            final ToDoubleArrayFunction<O> vertices,
+            final ToLongArrayFunction<O> triangles )
     {
         return addMesh( vertices, triangles, null, null );
     }
 
-    private static long maybeFloatLength( final MaybeFloatArray a )
+    private static long nullableLength( final Object a )
     {
-        return a == null || !a.isPresent() ? 0 : a.get().length;
-    }
-
-    private static long maybeDoubleLength( final MaybeDoubleArray a )
-    {
-        return a == null || !a.isPresent() ? 0 : a.get().length;
-    }
-
-    private static long maybeLongLength( final MaybeLongArray a )
-    {
-        return a == null || !a.isPresent() ? 0 : a.get().length;
+        if ( a == null )
+            return 0;
+        if ( a instanceof float[] f )
+            return f.length;
+        if ( a instanceof double[] d )
+            return d.length;
+        if ( a instanceof long[] l )
+            return l.length;
+        return 0;
     }
 
     /**
@@ -792,24 +758,31 @@ public class GeffPropertyWriter<O> {
                 setter.accept(obj);
         }
         /*
-         * Drop the missing masks of fixed-length properties whose values are
-         * all present: the mask need not be written, and the property then
-         * loads back as a plain (non-optional) property.
+         * Drop the missing masks of properties whose values are all present
+         * (the id included): the mask need not be written, and the property
+         * then loads back as a plain (non-optional) property.
          */
+        id = Cast.unchecked(dropAllPresentMask(id));
         for (int p = 0; p < props.size(); p++) {
             final GeffProperty<?> prop = props.get(p);
-            if (!prop.isOptional() || prop.isVarlength() || !(prop instanceof ImgBacked))
-                continue;
-            final RandomAccessibleInterval<? extends BooleanType<?>> mask =
-                    ((ImgBacked<?>) prop).getMissingRAI();
-            if (mask == null || anyMissing(mask))
-                continue;
-            props.set(p, new FixedLengthProperty<>(
-                    prop.identifier(),
-                    Cast.unchecked(((ImgBacked<?>) prop).getDataRAI()),
-                    null,
-                    prop.elementIndex()));
+            props.set(p, dropAllPresentMask(prop));
         }
+    }
+
+    private static GeffProperty<?> dropAllPresentMask(final GeffProperty<?> prop) {
+        if (!prop.isOptional() || !(prop instanceof ImgBacked))
+            return prop;
+        final RandomAccessibleInterval<? extends BooleanType<?>> mask =
+                ((ImgBacked<?>) prop).getMissingRAI();
+        if (mask == null || anyMissing(mask))
+            return prop;
+        if (prop instanceof VarLengthWriteProperty)
+            return ((VarLengthWriteProperty<?>) prop).withoutMissing();
+        return new FixedLengthProperty<>(
+                prop.identifier(),
+                Cast.unchecked(((ImgBacked<?>) prop).getDataRAI()),
+                null,
+                prop.elementIndex());
     }
 
     private static boolean anyMissing(final RandomAccessibleInterval<? extends BooleanType<?>> mask) {

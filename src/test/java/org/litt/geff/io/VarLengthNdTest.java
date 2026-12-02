@@ -3,6 +3,7 @@ package org.litt.geff.io;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
+import java.util.stream.IntStream;
 
 import org.janelia.saalfeldlab.n5.DatasetAttributes;
 import org.janelia.saalfeldlab.n5.N5Reader;
@@ -20,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
@@ -50,7 +52,7 @@ public class VarLengthNdTest
 
 	private static final ToLongFunction< Node > id = n -> n.id;
 
-	private static final ToMaybeDoubleArrayFunction< Node > poly = n -> n.missing ? new MaybeDoubleArray() : new MaybeDoubleArray( n.flat );
+	private static final ToDoubleArrayFunction< Node > poly = n -> n.flat;
 
 	private static final org.litt.geff.props.FunctionTypes.ToLongArrayFunction< Node > dims = n -> new long[] { n.flat.length / 2, 2 };
 
@@ -168,7 +170,7 @@ public class VarLengthNdTest
 	void testMissing( @TempDir final Path dir ) throws IOException
 	{
 		final String path = dir.resolve( "missing.geff" ).toString();
-		write( path, List.of( new Node( 0, POLY[ 0 ], false ), new Node( 1, POLY[ 2 ], true ), new Node( 2, POLY[ 1 ], false ) ) );
+		write( path, List.of( new Node( 0, POLY[ 0 ], false ), new Node( 1, null, true ), new Node( 2, POLY[ 1 ], false ) ) );
 
 		final N5Reader n5 = IoUtils.openZarrReader( path );
 		final ElementIndex index = new ElementIndex();
@@ -186,6 +188,25 @@ public class VarLengthNdTest
 			assertEquals( 0, values.randomAccess().setPositionAndGet( c, 1 ).get() );
 		index.set( 2 );
 		assertArrayEquals( POLY[ 1 ], supplier.get().get(), 1e-12 );
+	}
+
+	@Test
+	@DisplayName( "All-present var-length property: the missing mask is not written" )
+	void testAllPresentDropsMask( @TempDir final Path dir ) throws IOException
+	{
+		final String path = dir.resolve( "allpresent.geff" ).toString();
+		// Only the POLY entries, all present: no null accessor result.
+		write( path, IntStream.range( 0, POLY.length ).mapToObj( i -> new Node( i, POLY[ i ], false ) ).toList() );
+
+		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			// The mask is dropped: the property is written as plain.
+			assertFalse( n5.exists( "nodes/props/polygon/missing" ) );
+			final ElementIndex index = new ElementIndex();
+			final GeffProperty< DoubleType > polygon = IoUtils.loadVarLengthProperty( n5, "polygon", index,
+					"nodes/props/polygon/values", null, "nodes/props/polygon/data" );
+			assertFalse( polygon.isOptional() );
+		}
 	}
 
 	@Test
@@ -211,8 +232,10 @@ public class VarLengthNdTest
 		final List< Node > nodes = new ArrayList<>( nPolys );
 		for ( int i = 0; i < nPolys; i++ )
 			nodes.add( new Node( i, POLY[ i ], false ) );
-		// Add a missing node to test the missing flag.
-		nodes.add( new Node( nPolys, new double[ 0 ], true ) );
+		// Add a missing node to test the missing flag: a null array means
+		// the property is missing for that element (the dims function is not
+		// called for it).
+		nodes.add( new Node( nPolys, null, true ) );
 		return nodes;
 	}
 

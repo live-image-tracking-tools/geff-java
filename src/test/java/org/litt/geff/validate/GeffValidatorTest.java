@@ -26,12 +26,9 @@ import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
-import org.litt.geff.props.Maybe.MaybeDoubleArray;
-import org.litt.geff.props.Maybe.MaybeLongArray;
 
 import net.imglib2.img.array.ArrayImgs;
 
@@ -81,21 +78,15 @@ public class GeffValidatorTest
 
 	private static final int D = 3;
 
-	private static final ToMaybeDoubleArrayFunction< MN > vertsFn = n -> n.verts() == null
-			? new MaybeDoubleArray()
-			: new MaybeDoubleArray( n.verts() );
+	// Plain nullable accessors: a null array means the property is missing
+	// for that node.
+	private static final ToDoubleArrayFunction< MN > vertsFn = MN::verts;
 
-	private static final ToMaybeLongArrayFunction< MN > trisFn = n -> n.tris() == null
-			? new MaybeLongArray()
-			: new MaybeLongArray( n.tris() );
+	private static final ToLongArrayFunction< MN > trisFn = MN::tris;
 
-	private static final ToMaybeDoubleArrayFunction< MN > vnormFn = n -> n.vnorm() == null
-			? new MaybeDoubleArray()
-			: new MaybeDoubleArray( n.vnorm() );
+	private static final ToDoubleArrayFunction< MN > vnormFn = MN::vnorm;
 
-	private static final ToMaybeDoubleArrayFunction< MN > tnormFn = n -> n.tnorm() == null
-			? new MaybeDoubleArray()
-			: new MaybeDoubleArray( n.tnorm() );
+	private static final ToDoubleArrayFunction< MN > tnormFn = MN::tnorm;
 
 	/**
 	 * Writes a mesh geff file from the given nodes, writes a matching metadata,
@@ -468,8 +459,8 @@ public class GeffValidatorTest
 		{
 			new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< PN > ) n -> n.id(), "<u8" )
-					.add( "outline", ( ToMaybeDoubleArrayFunction< PN > ) n -> n.points() == null ? new MaybeDoubleArray() : new MaybeDoubleArray( n.points() ),
-							2, n -> new long[] { n.points() == null ? 0 : n.points().length / pointDims, pointDims } )
+					.add( "outline", ( ToDoubleArrayFunction< PN > ) n -> n.points(),
+							2, n -> new long[] { n.points().length / pointDims, pointDims } )
 					.write( n5, null, 0 );
 		}
 
@@ -544,7 +535,7 @@ public class GeffValidatorTest
 		{
 			new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< PN > ) n -> n.id(), "<u8" )
-					.add( "outline", ( ToMaybeDoubleArrayFunction< PN > ) n -> new MaybeDoubleArray( n.points() ) )
+					.add( "outline", ( ToDoubleArrayFunction< PN > ) n -> n.points() )
 					.write( n5, null, 0 );
 		}
 		final GeffMetadata metadata = new GeffMetadata( "1.3", false );

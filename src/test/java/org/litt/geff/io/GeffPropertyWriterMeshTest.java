@@ -22,13 +22,10 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.props.ElementType;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeFloatArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
-import org.litt.geff.props.Maybe.MaybeDoubleArray;
-import org.litt.geff.props.Maybe.MaybeFloatArray;
-import org.litt.geff.props.Maybe.MaybeLongArray;
 import org.litt.geff.validate.GeffValidator;
 
 import net.imglib2.RandomAccessibleInterval;
@@ -52,18 +49,10 @@ public class GeffPropertyWriterMeshTest
 	record MN( int id, float[] verts, long[] tris, float[] vnorms, float[] tnorms )
 	{}
 
-	private static final ToMaybeFloatArrayFunction< MN > vertsFn = n -> n.verts() == null
-			? new MaybeFloatArray()
-			: new MaybeFloatArray( n.verts() );
-	private static final ToMaybeLongArrayFunction< MN > trisFn = n -> n.tris() == null
-			? new MaybeLongArray()
-			: new MaybeLongArray( n.tris() );
-	private static final ToMaybeFloatArrayFunction< MN > vnormsFn = n -> n.vnorms() == null
-			? new MaybeFloatArray()
-			: new MaybeFloatArray( n.vnorms() );
-	private static final ToMaybeFloatArrayFunction< MN > tnormsFn = n -> n.tnorms() == null
-			? new MaybeFloatArray()
-			: new MaybeFloatArray( n.tnorms() );
+	private static final ToFloatArrayFunction< MN > vertsFn = MN::verts;
+	private static final ToLongArrayFunction< MN > trisFn = MN::tris;
+	private static final ToFloatArrayFunction< MN > vnormsFn = MN::vnorms;
+	private static final ToFloatArrayFunction< MN > tnormsFn = MN::tnorms;
 
 	/**
 	 * Writes a mesh with the float + vertex-normals variant, checks the
@@ -148,14 +137,14 @@ public class GeffPropertyWriterMeshTest
 		record DN( int id, double[] verts, long[] tris )
 		{}
 		final List< DN > nodes = List.of( new DN( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, 1, 2 } ) );
-		final ToMaybeDoubleArrayFunction< DN > dVertsFn = n -> new MaybeDoubleArray( n.verts() );
+		final ToDoubleArrayFunction< DN > dVertsFn = DN::verts;
 
 		final String path = dir.resolve( "double.zarr" ).toString();
 		try (N5Writer n5 = IoUtils.createZarrWriter( path ))
 		{
 			final GeffPropertyWriter< DN > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< DN > ) n -> n.id(), "<u8" );
-			final MeshMetadata mesh = writer.addMesh( dVertsFn, n -> new MaybeLongArray( n.tris() ) );
+			final MeshMetadata mesh = writer.addMesh( dVertsFn, DN::tris );
 			writer.write( n5, null, 0 );
 			assertNull( mesh.getVertexNormals() );
 		}
