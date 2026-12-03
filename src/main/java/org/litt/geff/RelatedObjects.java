@@ -34,19 +34,20 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * property.
 	 *
 	 * @param path
-	 *            Path of the labels within the zarr group, relative to the
-	 *            geff zarr-attributes file. It is strongly recommended all
-	 *            related objects are stored as siblings of the geff group
-	 *            within the top-level zarr group.
+	 *            Path of the labels, relative to the geff directory (see
+	 *            {@link RelatedObject} for the exact convention). It is
+	 *            strongly recommended all related objects are stored as
+	 *            siblings of the geff group within the top-level zarr group.
 	 * @param nodeProp
 	 *            Node property that links the labels to the nodes of the
-	 *            graph, e.g. the property storing the label value of each
-	 *            node.
+	 *            graph: the property storing the label of each node in the
+	 *            label image, typically the special {@code seg_id} property
+	 *            of the specification.
 	 * @return this RelatedObjects instance for method chaining.
 	 */
 	public RelatedObjects labels( final String path, final String nodeProp )
 	{
-		add( new RelatedObject( "labels", path, nodeProp ) );
+		add( RelatedObject.labels( path, nodeProp ) );
 		return this;
 	}
 
@@ -54,15 +55,15 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * Add a related object of type 'image' with the specified path.
 	 *
 	 * @param path
-	 *            Path of the image within the zarr group, relative to the
-	 *            geff zarr-attributes file. It is strongly recommended all
-	 *            related objects are stored as siblings of the geff group
-	 *            within the top-level zarr group.
+	 *            Path of the image, relative to the geff directory (see
+	 *            {@link RelatedObject} for the exact convention). It is
+	 *            strongly recommended all related objects are stored as
+	 *            siblings of the geff group within the top-level zarr group.
 	 * @return this RelatedObjects instance for method chaining.
 	 */
 	public RelatedObjects image( final String path )
 	{
-		add( new RelatedObject( "image", path ) );
+		add( RelatedObject.image( path ) );
 		return this;
 	}
 
@@ -71,13 +72,38 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 * GEFFception (a geff file nested within another one).
 	 *
 	 * @param path
-	 *            Path of the nested geff file within the zarr group, relative
-	 *            to the geff zarr-attributes file.
+	 *            Path of the nested geff file, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention).
 	 * @return this RelatedObjects instance for method chaining.
 	 */
 	public RelatedObjects geff( final String path )
 	{
-		add( new RelatedObject( "geff", path ) );
+		add( RelatedObject.geff( path ) );
+		return this;
+	}
+
+	/**
+	 * Add a related object of type 'geff' with the specified path and node
+	 * property, for GEFFception (a geff file nested within another one),
+	 * mapping the nodes of this graph to the nodes of the nested one.
+	 * <p>
+	 * The node property of this graph is the one whose values are the node
+	 * ids of the nested geff file: node {@code i} of this graph maps to the
+	 * node with id {@code nodeProp(i)} of the nested graph. The property is
+	 * typically a track or lineage id, for properties that apply to an
+	 * entire tracklet or lineage rather than to an individual node.
+	 *
+	 * @param path
+	 *            Path of the nested geff file, relative to the geff directory
+	 *            (see {@link RelatedObject} for the exact convention).
+	 * @param nodeProp
+	 *            Node property of this graph that maps its nodes to the node
+	 *            ids of the nested geff file.
+	 * @return this RelatedObjects instance for method chaining.
+	 */
+	public RelatedObjects geff( final String path, final String nodeProp )
+	{
+		add( RelatedObject.geff( path, nodeProp ) );
 		return this;
 	}
 
@@ -98,7 +124,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public List< RelatedObject > getImages()
 	{
-		return stream().filter( obj -> "image".equals( obj.getType() ) ).collect( Collectors.toList() );
+		return stream().filter( obj -> RelatedObject.TYPE_IMAGE.equals( obj.getType() ) ).collect( Collectors.toList() );
 	}
 
 	/**
@@ -108,7 +134,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public List< RelatedObject > getLabels()
 	{
-		return stream().filter( obj -> "labels".equals( obj.getType() ) ).collect( Collectors.toList() );
+		return stream().filter( obj -> RelatedObject.TYPE_LABELS.equals( obj.getType() ) ).collect( Collectors.toList() );
 	}
 
 	/**
@@ -118,7 +144,7 @@ public final class RelatedObjects extends ArrayList< RelatedObject >
 	 */
 	public List< RelatedObject > getGeffObjects()
 	{
-		return stream().filter( obj -> "geff".equals( obj.getType() ) ).collect( Collectors.toList() );
+		return stream().filter( obj -> RelatedObject.TYPE_GEFF.equals( obj.getType() ) ).collect( Collectors.toList() );
 	}
 
 	/**

@@ -636,6 +636,11 @@ public class Construction
 	 * This is the simple case of using {@link ElementCreator}: binding a
 	 * builder object to a {@link GeffProperties} collection and looping over
 	 * all elements.
+	 * <p>
+	 * The method returns nothing: the builder is the collector. It is free to
+	 * accumulate the elements however it wants: append to a list, key them by
+	 * id, wire them into a graph, etc. The framework cannot guess what to
+	 * return. Retrieve the constructed elements from the builder afterwards.
 	 *
 	 * @param target
 	 *            object with {@code @NodeConstructor} /

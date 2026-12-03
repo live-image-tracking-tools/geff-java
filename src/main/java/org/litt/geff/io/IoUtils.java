@@ -1114,6 +1114,36 @@ public class IoUtils
 	}
 
 	/**
+	 * The GEFF specification name of the given {@link DType}'s data type, as
+	 * written to the {@code dtype} field of a
+	 * {@link org.litt.geff.PropMetadata} manifest entry, e.g. {@code "float64"}
+	 * for {@code "<f8"}. These are the NumPy names used by the GEFF
+	 * specification and by the geff-python implementation.
+	 *
+	 * @param dType
+	 *            the {@link DType}
+	 * @return the specification name of its data type.
+	 */
+	public static String specDTypeName( final DType dType )
+	{
+		return switch ( dType.getDataType() )
+		{
+		case INT8 -> "int8";
+		case UINT8 -> "uint8";
+		case INT16 -> "int16";
+		case UINT16 -> "uint16";
+		case INT32 -> "int32";
+		case UINT32 -> "uint32";
+		case INT64 -> "int64";
+		case UINT64 -> "uint64";
+		case FLOAT32 -> "float32";
+		case FLOAT64 -> "float64";
+		case STRING -> "str";
+		case OBJECT -> throw new IllegalArgumentException( "No GEFF specification name for the data type OBJECT." );
+		};
+	}
+
+	/**
 	 * If the requested {@link DType} has a data type different from the
 	 * imglib2 type of the interval (e.g. writing a {@code long}-backed
 	 * property as {@code "<i8"}, as the GEFF mesh specification mandates for

@@ -15,11 +15,8 @@ import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.saalfeldlab.n5.imglib2.N5Utils;
 import org.junit.jupiter.api.DisplayName;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import net.imglib2.img.array.ArrayImgs;
 import org.litt.geff.GeffAxis;
 import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
@@ -29,14 +26,11 @@ import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleArrayFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeDoubleFunction;
-import org.litt.geff.props.FunctionTypes.ToMaybeLongArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
-import org.litt.geff.props.Maybe;
-import org.litt.geff.props.Maybe.MaybeDoubleArray;
-import org.litt.geff.props.Maybe.MaybeLongArray;
+
+import net.imglib2.img.array.ArrayImgs;
 
 /**
  * Tests for {@link GeffValidator#validateMesh}: valid meshes pass, and each of
@@ -84,21 +78,15 @@ public class GeffValidatorTest
 
 	private static final int D = 3;
 
-	private static final ToMaybeDoubleArrayFunction< MN > vertsFn = n -> n.verts() == null
-			? new MaybeDoubleArray()
-			: new MaybeDoubleArray( n.verts() );
+	// Plain nullable accessors: a null array means the property is missing
+	// for that node.
+	private static final ToDoubleArrayFunction< MN > vertsFn = MN::verts;
 
-	private static final ToMaybeLongArrayFunction< MN > trisFn = n -> n.tris() == null
-			? new MaybeLongArray()
-			: new MaybeLongArray( n.tris() );
+	private static final ToLongArrayFunction< MN > trisFn = MN::tris;
 
-	private static final ToMaybeDoubleArrayFunction< MN > vnormFn = n -> n.vnorm() == null
-			? new MaybeDoubleArray()
-			: new MaybeDoubleArray( n.vnorm() );
+	private static final ToDoubleArrayFunction< MN > vnormFn = MN::vnorm;
 
-	private static final ToMaybeDoubleArrayFunction< MN > tnormFn = n -> n.tnorm() == null
-			? new MaybeDoubleArray()
-			: new MaybeDoubleArray( n.tnorm() );
+	private static final ToDoubleArrayFunction< MN > tnormFn = MN::tnorm;
 
 	/**
 	 * Writes a mesh geff file from the given nodes, writes a matching metadata,
@@ -267,8 +255,7 @@ public class GeffValidatorTest
 	@DisplayName( "Zero triangles throws" )
 	void testZeroTriangles( @TempDir final Path dir ) throws IOException, GeffException
 	{
-		final List< MN > nodes = List.of(
-				mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] {}, null, null ) );
+		final List< MN > nodes = List.of( mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] {}, null, null ) );
 		final Loaded loaded = writeAndLoad( dir, "notris.zarr", nodes, false, null, 3 );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "at least 1 triangle" ) );
 	}
@@ -278,9 +265,20 @@ public class GeffValidatorTest
 	void testOutOfBoundsIndex( @TempDir final Path dir ) throws IOException, GeffException
 	{
 		// 3 vertices, but a triangle referencing vertex 5.
-		final List< MN > nodes = List.of(
-				mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, 1, 5 }, null, null ) );
+		final List< MN > nodes = List.of( mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, 1, 5 }, null, null ) );
 		final Loaded loaded = writeAndLoad( dir, "oob.zarr", nodes, false, null, 3 );
+		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "[0, 3)" ) );
+	}
+
+	@Test
+	@DisplayName( "Negative triangle indices throw" )
+	void testNegativeIndex( @TempDir final Path dir ) throws IOException, GeffException
+	{
+		// 3 vertices, but a triangle referencing vertex -1. The triangles are
+		// stored with the signed int64 dtype the mesh specification mandates,
+		// so a corrupt file can hold negative indices.
+		final List< MN > nodes = List.of( mn( 0, new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, new long[] { 0, -1, 2 }, null, null ) );
+		final Loaded loaded = writeAndLoad( dir, "negative.zarr", nodes, false, null, 3 );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "[0, 3)" ) );
 	}
 
@@ -343,7 +341,7 @@ public class GeffValidatorTest
 	// ------------------------------------------------------------------------
 
 	/** A client object carrying the sphere property of one node; null = missing. */
-	private static record SN( int id, Maybe.MaybeDouble radius )
+	private static record SN( int id, Double radius )
 	{}
 
 	/**
@@ -363,9 +361,9 @@ public class GeffValidatorTest
 			final GeffPropertyWriter< SN > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< SN > ) n -> n.id(), "<u8" );
 			if ( varlength )
-				writer.add( "radius", ( ToMaybeDoubleFunction< SN > ) n -> n.radius(), "<f8" );
+				writer.add( "radius", SN::radius, "<f8" );
 			else
-				writer.add( "radius", ( ToMaybeDoubleFunction< SN > ) n -> n.radius() );
+				writer.add( "radius", SN::radius );
 			writer.write( n5, null, 0 );
 		}
 
@@ -387,8 +385,8 @@ public class GeffValidatorTest
 	void testValidSphere( @TempDir final Path dir ) throws IOException, GeffException
 	{
 		final List< SN > nodes = List.of(
-				new SN( 0, new Maybe.MaybeDouble( 1.5 ) ),
-				new SN( 1, new Maybe.MaybeDouble() ) );
+				new SN( 0, 1.5 ),
+				new SN( 1, null ) );
 		final Loaded loaded = writeAndLoadSphere( dir, "ok-sphere.zarr", nodes,
 				List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ), false );
 		assertDoesNotThrow( () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) );
@@ -399,8 +397,8 @@ public class GeffValidatorTest
 	void testNegativeSphere( @TempDir final Path dir ) throws IOException, GeffException
 	{
 		final List< SN > nodes = List.of(
-				new SN( 0, new Maybe.MaybeDouble( 1.0 ) ),
-				new SN( 1, new Maybe.MaybeDouble( -2.0 ) ) );
+				new SN( 0, 1.0 ),
+				new SN( 1, -2.0 ) );
 		final Loaded loaded = writeAndLoadSphere( dir, "neg-sphere.zarr", nodes,
 				List.of( GeffAxis.createSpaceAxis( "x", GeffAxis.UNIT_MICROMETER ) ), false );
 		assertTrue( assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateSphere( loaded.metadata(), loaded.properties() ) ).getMessage().contains( "non-negative" ) );
@@ -461,8 +459,8 @@ public class GeffValidatorTest
 		{
 			new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< PN > ) n -> n.id(), "<u8" )
-					.add( "outline", ( ToMaybeDoubleArrayFunction< PN > ) n -> n.points() == null ? new MaybeDoubleArray() : new MaybeDoubleArray( n.points() ),
-							2, n -> new long[] { n.points() == null ? 0 : n.points().length / pointDims, pointDims } )
+					.add( "outline", ( ToDoubleArrayFunction< PN > ) n -> n.points(),
+							2, n -> new long[] { n.points().length / pointDims, pointDims } )
 					.write( n5, null, 0 );
 		}
 
@@ -537,7 +535,7 @@ public class GeffValidatorTest
 		{
 			new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< PN > ) n -> n.id(), "<u8" )
-					.add( "outline", ( ToMaybeDoubleArrayFunction< PN > ) n -> new MaybeDoubleArray( n.points() ) )
+					.add( "outline", ( ToDoubleArrayFunction< PN > ) n -> n.points() )
 					.write( n5, null, 0 );
 		}
 		final GeffMetadata metadata = new GeffMetadata( "1.3", false );

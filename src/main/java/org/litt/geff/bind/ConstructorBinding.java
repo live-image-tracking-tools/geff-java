@@ -81,6 +81,8 @@ import org.litt.geff.props.Maybe.MaybeLongArray;
 import org.litt.geff.props.Maybe.MaybeShort;
 import org.litt.geff.props.Maybe.MaybeShortArray;
 
+import net.imglib2.util.Cast;
+
 class ConstructorBinding
 {
 
@@ -430,7 +432,23 @@ class ConstructorBinding
 
 			if ( targetType.numDimensions() == 0 )
 			{ // scalars
-				if ( rawType == byte.class )
+				if ( rawType == String.class )
+				{
+					/*
+					 * The property has been converted to a String scalar by
+					 * convertToMatch (VarLengthAsStringProperty for a
+					 * var-length uint8 source, or already a String-typed
+					 * property). Its getAt() delivers the string of the
+					 * current element.
+					 */
+					final GeffProperty< String > stringProperty = Cast.unchecked( property );
+					final Supplier< String > s = stringProperty::getAt;
+					return lookup
+							.findVirtual( Supplier.class, "get", methodType( Object.class ) )
+							.bindTo( s )
+							.asType( mt );
+				}
+				else if ( rawType == byte.class )
 				{
 					return lookup
 							.findVirtual( ByteSupplier.class, "getAsByte", mt )
