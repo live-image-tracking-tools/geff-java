@@ -8,15 +8,17 @@ The full source is `Tutorial11ReadingProperties`. We read the minimal graph of s
 
 ### Loading a single property, manually
 
-This is not how you typically would open a property — you would open all node properties at once (step 13). Nevertheless it is good to know how to do it manually, for it shows what a property **is**: up to three Zarr arrays.
+This is not how you typically would open a property, and doing it by hand here is deliberate. A true reader of GEFF files never names array paths itself: it opens the GEFF store as a whole, and loads **all** the properties of an element type in one call (ids included) from the property metadata that the writer recorded. It then hands out the properties by identifier, with the element index shared across all of them. We will visit this idiom, `GeffProperties.loadProperties`, in **step 13**.
+
+Loading manually is still worth doing once: it shows what a property **is**: up to three Zarr arrays, and nothing more. The whole machinery of the true reader is built on top of this call. Note also that the paths must resolve *within* the store we opened, which is why we hardcode them here; the true reader derives them from the store itself.
 
 ```java
-final String identifier = "x";
-final String valuesPath = "nodes/props/x/values"; // the Zarr array for "values"
-final String missingPath = null;                  // no "missing" array: the property is not optional
-final String dataPath = null;                     // no "data" array: the property is fixed-length
+String identifier = "x";
+String valuesPath = "nodes/props/x/values"; // the Zarr array for "values"
+String missingPath = null;                  // no "missing" array: the property is not optional
+String dataPath = null;                     // no "data" array: the property is fixed-length
 
-final GeffProperty< ? > property = IoUtils.loadProperty( n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath );
+GeffProperty< ? > property = IoUtils.loadProperty( n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath );
 System.out.println( "property = " + property );
 // prints:
 //   property = GeffProperty<DoubleType>{identifier="x", scalar}
@@ -45,7 +47,7 @@ The `values()` method exposes the property values **for the current element** as
 for ( int i = 0; i < x.numElements(); ++i )
 {
     x.elementIndex().set( i );
-    final DoubleType value = x.values().randomAccess().get();
+    DoubleType value = x.values().randomAccess().get();
     System.out.println( i + ": value = " + value.get() );
 }
 // prints:
@@ -57,7 +59,7 @@ for ( int i = 0; i < x.numElements(); ++i )
 A detail worth knowing: a `RandomAccess` obtained from the slice can be **reused across elements**. It holds the element index *by reference*, so it stays live when `elementIndex()` moves:
 
 ```java
-final RandomAccess< DoubleType > ra = x.values().randomAccess();
+RandomAccess< DoubleType > ra = x.values().randomAccess();
 for ( int i = 0; i < x.numElements(); ++i )
 {
     x.elementIndex().set( i );
@@ -67,10 +69,10 @@ for ( int i = 0; i < x.numElements(); ++i )
 
 The converse is worth knowing as well: a *copy* of the `RandomAccess` shares the element index as well, and therefore cannot be positioned independently on another element.
 
-The slice is also iterable with an ImgLib2 `Cursor`, as any other interval. As for the `RandomAccess`, the cursor is live: the same cursor can be reused across elements, provided it is `reset()` before iterating the next element's value. For a scalar property, the slice is a 0-dimensional interval with a single value — the cursor yields exactly that value for the current element:
+The slice is also iterable with an ImgLib2 `Cursor`, as any other interval. As for the `RandomAccess`, the cursor is live: the same cursor can be reused across elements, provided it is `reset()` before iterating the next element's value. For a scalar property, the slice is a 0-dimensional interval with a single value. The cursor yields exactly that value for the current element:
 
 ```java
-final Cursor< DoubleType > c = x.values().cursor();
+Cursor< DoubleType > c = x.values().cursor();
 for ( int i = 0; i < x.numElements(); ++i )
 {
     x.elementIndex().set( i );
@@ -100,7 +102,7 @@ There are convenience shortcuts that avoid going through `values()` and `randomA
 Let's read the spheres of step 4, in which the `radius` property is **optional**: some nodes have no radius measured, and the write side recorded them as missing. The property's `missing` array flags them:
 
 ```java
-final GeffProperty< DoubleType > radius = IoUtils.loadProperty( spheresN5, "radius", new ElementIndex(),
+GeffProperty< DoubleType > radius = IoUtils.loadProperty( spheresN5, "radius", new ElementIndex(),
         "nodes/props/radius/values", "nodes/props/radius/missing", null );
 System.out.println( "radius = " + radius );
 // prints:
@@ -138,10 +140,10 @@ The missing-ness lives only in the `missing` mask, consulted through `isMissing(
 
 ### Decorators: changing the property type
 
-There are various decorators to wrap a `GeffProperty` — for example changing its type. Here we turn the `DoubleType` `x` property into a `FloatType` one:
+There are various decorators to wrap a `GeffProperty`, for example changing its type. Here we turn the `DoubleType` `x` property into a `FloatType` one:
 
 ```java
-final GeffProperty< FloatType > fx = x.convert( FloatType::new );
+GeffProperty< FloatType > fx = x.convert( FloatType::new );
 fx.elementIndex().set( 0 );
 System.out.println( "fx = " + fx + ", fx.getAt() = " + fx.getAt().get() );
 // prints:
