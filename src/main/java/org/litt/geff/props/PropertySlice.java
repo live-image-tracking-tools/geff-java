@@ -1,10 +1,13 @@
 package org.litt.geff.props;
 
+import net.imglib2.Cursor;
 import net.imglib2.Interval;
 import net.imglib2.Point;
 import net.imglib2.RandomAccess;
 import net.imglib2.RandomAccessibleInterval;
 import net.imglib2.util.Intervals;
+import net.imglib2.view.IntervalView;
+import net.imglib2.view.Views;
 
 final class PropertySlice<T> implements RandomAccessibleInterval<T> {
 
@@ -47,12 +50,46 @@ final class PropertySlice<T> implements RandomAccessibleInterval<T> {
 
     @Override
     public long min(final int d) {
+        if (d < 0 || d >= n)
+            throw new IndexOutOfBoundsException("Property slice has " + n + " dimensions; got " + d);
         return delegate.min(d);
     }
 
     @Override
     public long max(final int d) {
+        if (d < 0 || d >= n)
+            throw new IndexOutOfBoundsException("Property slice has " + n + " dimensions; got " + d);
         return delegate.max(d);
+    }
+
+    /**
+	 * A slice is iterable like any other interval, BUT with two special cases
+	 * for scalar properties, whose slice is a 0-dimensional interval: the
+	 * default imglib2 cursor (RandomAccessibleIntervalCursor) cannot handle
+	 * 0-dimensional intervals. For 0-dimensional slices, iterate the single
+	 * value through a one-element view of the delegate at the element position
+	 * instead. For higher-dimensional slices, the default cursor and size work
+	 * as-is.
+	 */
+    @Override
+    public Cursor<T> cursor() {
+        if (n != 0)
+            return RandomAccessibleInterval.super.cursor();
+        final long[] pos = { elementIndex.slicePos[0] };
+        final IntervalView<T> single = Views.interval(delegate, pos, pos);
+        return single.cursor();
+    }
+
+    @Override
+    public Cursor<T> localizingCursor() {
+        return cursor();
+    }
+
+    @Override
+    public long size() {
+        if (n == 0)
+            return 1;
+        return RandomAccessibleInterval.super.size();
     }
 
     private static class RA<T> extends Point implements RandomAccess<T> {
