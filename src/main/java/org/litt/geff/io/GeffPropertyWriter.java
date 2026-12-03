@@ -40,6 +40,7 @@ import org.litt.geff.props.FunctionTypes.ToNullableLongFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableShortFunction;
 import org.litt.geff.props.FunctionTypes.ToShortArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToShortFunction;
+import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -47,7 +48,7 @@ import org.litt.geff.props.GeffPropertyType;
 import org.litt.geff.props.ImgBacked;
 import org.litt.geff.props.PropertyAdapter;
 import org.litt.geff.props.PropertyAdapters;
-import org.litt.geff.props.StringAsVarLengthPropertyAdapter;
+import org.litt.geff.props.StringProperty;
 import org.litt.geff.props.VarLengthData;
 import org.litt.geff.props.VarLengthDataImpl;
 import org.litt.geff.props.VarLengthWriteProperty;
@@ -268,7 +269,8 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableFloatFunction<O> supplier)   {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableDoubleFunction<O> supplier)  {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableBooleanFunction<O> supplier) {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToStringFunction<O> supplier)  {return add(new StringAsVarLengthPropertyAdapter<O>(PropertyAdapters.wrap(identifier, supplier)));}
+    public GeffPropertyWriter<O> add(final String identifier, final ToStringFunction<O> supplier)  {return add(PropertyAdapters.wrap(identifier, supplier));}
+    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeStringFunction<O> supplier)  {return add(PropertyAdapters.wrap(identifier, supplier));}
 
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableByteFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableShortFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
@@ -628,10 +630,17 @@ public class GeffPropertyWriter<O> {
         for ( int i = 0; i < props.size(); i++ )
         {
             final GeffProperty< ? > prop = props.get( i );
-            final DType dType = propsDTypes.get( i ) != null
-                    ? propsDTypes.get( i )
-                    : IoUtils.defaultDType( Cast.unchecked( prop.type() ) );
-            manifest.put( prop.identifier(), new PropMetadata( prop.identifier(), IoUtils.specDTypeName( dType ), prop.isVarlength(), null, null, null ) );
+            final String dtype;
+            if ( prop.type() instanceof String ) // a StringProperty
+                dtype = "str";
+            else
+            {
+                final DType dType = propsDTypes.get( i ) != null
+                        ? propsDTypes.get( i )
+                        : IoUtils.defaultDType( Cast.unchecked( prop.type() ) );
+                dtype = IoUtils.specDTypeName( dType );
+            }
+            manifest.put( prop.identifier(), new PropMetadata( prop.identifier(), dtype, prop.isVarlength(), null, null, null ) );
         }
         if ( elementType == ElementType.EDGE )
             builder.edgeProps( manifest );
@@ -719,20 +728,41 @@ public class GeffPropertyWriter<O> {
 
 
 
-    private <T extends Type<T>> GeffPropertyWriter<O> add(final PropertyAdapter<O, T> propertyAdapter) {
+    private GeffPropertyWriter<O> add(final PropertyAdapter<O, ?> propertyAdapter) {
         return add(propertyAdapter, null);
     }
 
-    private <T extends Type<T>> GeffPropertyWriter<O> add(final PropertyAdapter<O, T> propertyAdapter, final String typestr) {
+    /*
+     * Not bounded by Type<T>: string accessors carry a plain String value and
+     * are routed to a StringProperty, not to WritableProperties.createProperty.
+     */
+    private <T> GeffPropertyWriter<O> add(final PropertyAdapter<O, T> propertyAdapter, final String typestr) {
         final GeffPropertyType propertyType = propertyAdapter.propertyType();
         final String identifier = propertyAdapter.identifier();
-        final GeffProperty<T> property = WritableProperties.createProperty(identifier, propertyType, numElements, elementIndex);
+
+        // String accessors: a spec-compliant string property (see
+        // StringProperty), not an imglib2-typed one.
+        if (propertyType.type() == String.class) {
+            final StringProperty property = StringProperty.writable(identifier, numElements, propertyAdapter.isOptional(), elementIndex);
+            final PropertyAdapter<O, String> stringAdapter = Cast.unchecked(propertyAdapter);
+            setters.add(obj -> property.set(stringAdapter.adapt(obj)));
+            props.add(property);
+            propsDTypes.add(null);
+            return this;
+        }
+
+        final GeffProperty<T> property = Cast.unchecked(createTyped(identifier, propertyType));
 
         setters.add(obj -> property.set(propertyAdapter.adapt(obj)));
         props.add(property);
         propsDTypes.add(verifyDType(typestr, property));
         return this;
     }
+
+    private <T extends Type<T>> GeffProperty<T> createTyped(final String identifier, final GeffPropertyType propertyType) {
+        return WritableProperties.createProperty(identifier, propertyType, numElements, elementIndex);
+    }
+
 
     private <T extends IntegerType<T>> GeffPropertyWriter<O> id(final PropertyAdapter<O, T> propertyAdapter, final String typestr) {
         final GeffPropertyType propertyType = propertyAdapter.propertyType();

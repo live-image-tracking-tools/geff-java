@@ -25,10 +25,10 @@ public class GeffPropertyWriterEmptyVarLengthTest
 {
 
 	@Test
-	@DisplayName( "Writing an all-empty var-length string property does not throw" )
+	@DisplayName( "Writing an all-empty string property does not throw" )
 	void testAllEmptyVarLengthStrings( @TempDir final Path tempDir ) throws IOException, org.litt.geff.GeffException
 	{
-		// Every name is the empty string: the var-length store stays empty.
+		// Every name is the empty string.
 		final List< String > names = List.of( "", "", "", "" );
 
 		final long[] counter = { 0 };
@@ -47,10 +47,11 @@ public class GeffPropertyWriterEmptyVarLengthTest
 		// The metadata must still be writable (and the reader must find it).
 		// Property discovery on read is driven by the node_props_metadata
 		// attribute, which the writer does not write: it must be registered
-		// here, as a client would.
+		// here, as a client would. Strings are written as a spec-compliant
+		// string dataset: dtype "str", not var-length.
 		final GeffMetadata metadata = new GeffMetadata( "1.3", false );
 		metadata.setNodePropsMetadata( java.util.Map.of( "name",
-				new org.litt.geff.PropMetadata( "name", "uint8", true, null, null, null ) ) );
+				new org.litt.geff.PropMetadata( "name", "str", false, null, null, null ) ) );
 		GeffMetadata.writeToZarr( metadata, geffPath );
 		final GeffMetadata read = GeffMetadata.readFromZarr( geffPath );
 		assertEquals( "1.3", read.getGeffVersion() );
