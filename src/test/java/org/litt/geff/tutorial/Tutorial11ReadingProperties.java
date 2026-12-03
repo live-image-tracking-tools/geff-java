@@ -38,10 +38,21 @@ public class Tutorial11ReadingProperties
 		// Loading a single property, manually.
 		// ------------------------------------------------------------------------
 		/*
-		 * What follows is not how you typically would open a property. You
-		 * would open all node properties at once (see later, step 13).
-		 * Nevertheless it is good to know how to do it manually, for it shows
-		 * what a property IS: up to three Zarr arrays.
+		 * What follows is not how you typically would open a property, and
+		 * doing it by hand here is deliberate. A true reader of GEFF files
+		 * never names array paths itself: it opens the GEFF store as a
+		 * whole, and loads ALL the properties of an element type in one
+		 * call — the ids included — from the property metadata that the
+		 * writer recorded. It then hands out the properties by identifier,
+		 * with the element index shared across all of them. We will visit
+		 * this idiom, GeffProperties.loadProperties, in step 13.
+		 *
+		 * Loading manually is still worth doing once: it shows what a
+		 * property IS — up to three Zarr arrays, and nothing more — and
+		 * that the whole machinery of the true reader is built on top of
+		 * this humble call. Note also that the paths must resolve within
+		 * the store we opened, which is why we hardcode them here; the
+		 * true reader derives them from the store itself.
 		 *
 		 * The "values" array holds the property values: one value per node for
 		 * a scalar property, and the first (and only) dimension of the array is
