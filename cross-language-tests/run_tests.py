@@ -366,25 +366,38 @@ def test_with_missing():
 
 
 def test_with_string_props():
-    """Assert the documented limitation: geff-java cannot read Zarr v3
-    string properties.
+    """Round-trip a GEFF file with a string property.
 
-    The GEFF spec mandates string values as variable-length UTF-8 arrays
-    (the zarr-extensions string data type), which is what geff-python
-    writes. n5-zarr 2.0.1 has no 'string' entry in its ZarrV3DataType
-    enum, so geff-java cannot even see the dataset and fails with a
-    GeffException. This test asserts that documented behavior and fails
-    if it changes in either direction (e.g. if n5-zarr gains string
-    dtype support, this test must be updated, not deleted).
+    The GEFF spec mandates string values as Zarr v3 "string" arrays with
+    the "vlen-utf8" codec. geff-python always adds zstd compression and
+    sharding on top, which geff-java cannot read yet (n5-zarr 2.0.1 has
+    no 'string' entry in its ZarrV3DataType enum at all, so the dataset
+    is read by hand). geff-java writes the plain, single-chunk,
+    uncompressed [vlen-utf8] chain, which zarr reads back natively.
+
+    So the file is created with geff-python for the basic graph, and the
+    string array is added by hand through the zarr API with exactly the
+    codec chain geff-java supports: shape (N,), data_type "string",
+    serializer VLenUTF8Codec, no compression, no sharding. The round trip
+    (python -> java -> python) must then be lossless, and the labels must
+    compare equal.
+
+    The last step documents the remaining limitation: a file written by
+    geff-python's own writer (zstd + sharding) must still fail in Java
+    with the explanatory codec error. If it stops failing, update this
+    check.
     """
+    import numpy as np
+    import zarr
+    from zarr.codecs import VLenUTF8Codec
     from geff.testing.data import create_dummy_in_mem_geff
     from geff.core_io import write_arrays
 
     print("\n" + "=" * 60)
     print("TEST: GEFF with string properties")
-    print("  (Known limitation: geff-java cannot read Zarr v3 string arrays.")
-    print("   n5-zarr 2.0.1 lacks the 'string' data type. This test asserts")
-    print("   that documented behavior and fails if it changes.)")
+    print("  (Strings are written with the plain [vlen-utf8] codec chain")
+    print("   geff-java supports; geff-python's own zstd + sharded files")
+    print("   remain unreadable and are probed at the end.)")
     print("=" * 60)
 
     original_path = DATA_DIR / "string_props_original.zarr"
@@ -395,43 +408,108 @@ def test_with_string_props():
     if roundtrip_path.exists():
         shutil.rmtree(roundtrip_path)
 
-    print("\n1. Creating mock GEFF with string properties...")
+    print("\n1. Creating mock GEFF with Python...")
+    num_nodes = 10
     memory_geff = create_dummy_in_mem_geff(
         node_id_dtype="uint",
         node_axis_dtypes={"position": "float64", "time": "float64"},
         directed=False,
-        num_nodes=10,
+        num_nodes=num_nodes,
         num_edges=15,
-        extra_node_props={"label": "str"},
     )
     write_arrays(str(original_path), **memory_geff)
-    print(f"   Created: {original_path}")
+
+    # Add the label array by hand: data_type "string" with exactly the
+    # plain [vlen-utf8] codec chain geff-java reads and writes.
+    labels = np.array([f"label_{i}" for i in range(num_nodes)], dtype=object)
+    store = zarr.open(str(original_path), mode="a")
+    store.create_array(
+        "nodes/props/label/values",
+        shape=(num_nodes,),
+        dtype="string",
+        serializer=VLenUTF8Codec(),
+        compressors=None,
+    )[:] = labels
+
+    # Register the property in the Zarr v3 attributes (zarr.json), NOT
+    # the v2 .zattrs.
+    attrs = dict(store.attrs)
+    attrs["geff"]["node_props_metadata"]["label"] = {
+        "identifier": "label",
+        "dtype": "str",
+        "varlength": False,
+    }
+    store.attrs.update(attrs)
+    print(f"   Added label string array, {num_nodes} values")
 
     print("\n2. Running Java round-trip...")
     result = run_java_roundtrip(original_path, roundtrip_path)
 
-    if result.returncode == 0:
-        print("   UNEXPECTED: Java round-tripped the string property. This")
-        print("   test asserts the documented limitation and must be updated")
-        print("   (n5-zarr may have gained string dtype support).")
+    if result.returncode != 0:
+        print(f"\n   JAVA FAILED (exit code {result.returncode})")
         print("   STDOUT:", result.stdout)
-        return False
-
-    # The expected failure is the specific GeffException raised when the
-    # string property's "values" dataset cannot be found (n5-zarr does not
-    # register 'string'-typed datasets). Any other failure mode is a
-    # genuine regression and must be reported as such.
-    if (
-        "GeffException" not in result.stderr
-        or "dataset is missing" not in result.stderr
-    ):
-        print("   FAILED: Java failed with an unexpected error (not the")
-        print("   known string-dtype limitation):")
         print("   STDERR:", result.stderr)
         return False
 
+    print("   Java completed successfully")
+
+    print("\n3. Comparing original vs round-tripped...")
+    if not check_equiv_with_tolerances(original_path, roundtrip_path):
+        return False
+
+    rt_store = zarr.open(str(roundtrip_path), mode="r")
+    try:
+        rt_labels = list(rt_store["nodes/props/label/values"][:])
+    except Exception as e:
+        print(f"   FAILED: could not read the round-tripped strings: {e}")
+        return False
+
+    if rt_labels != list(labels):
+        print(f"   FAILED: labels mismatch: {rt_labels}")
+        return False
+
+    meta = dict(rt_store.attrs)["geff"]["node_props_metadata"]["label"]
+    if meta.get("dtype") != "str" or meta.get("varlength"):
+        print(f"   FAILED: label metadata mangled: {meta}")
+        return False
+
     print(
-        "   PASSED: behaves as documented (string props unreadable, known limitation)."
+        "   PASSED: string values and the 'str' metadata survive the Java"
+        " round-trip!"
+    )
+
+    # Document the remaining limitation: strings written by geff-python's
+    # own writer carry zstd compression and sharding on top of vlen-utf8,
+    # which geff-java cannot read yet. The round trip must fail with the
+    # explanatory codec error. If it stops failing, the limitation is
+    # gone and this check must be updated.
+    print("\n4. Probing geff-python-written strings (zstd + sharding)...")
+    py_path = DATA_DIR / "string_props_pywritten.zarr"
+    if py_path.exists():
+        shutil.rmtree(py_path)
+    memory_geff = create_dummy_in_mem_geff(
+        node_id_dtype="uint",
+        node_axis_dtypes={"position": "float64", "time": "float64"},
+        directed=False,
+        num_nodes=num_nodes,
+        num_edges=15,
+        extra_node_props={"label": "str"},
+    )
+    write_arrays(str(py_path), **memory_geff)
+    result = run_java_roundtrip(py_path, roundtrip_path)
+    if result.returncode == 0:
+        print("   UNEXPECTED: Java read a zstd + sharded string dataset.")
+        print("   The documented codec limitation is gone; update this test.")
+        print("   STDOUT:", result.stdout)
+        return False
+    if "GeffException" not in result.stderr or "vlen-utf8" not in result.stderr:
+        print("   FAILED: Java failed with an unexpected error (not the")
+        print("   known codec limitation):")
+        print("   STDERR:", result.stderr)
+        return False
+    print(
+        "   PASSED: behaves as documented (zstd + sharded string datasets"
+        " unreadable, known limitation)."
     )
     return True
 
