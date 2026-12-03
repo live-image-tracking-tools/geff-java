@@ -554,13 +554,31 @@ public class Suppliers {
     // ------------------------------------------------------------------------
 
     public static Supplier<String> asStringSupplier(final GeffProperty<?> property) {
-        if (property.isOptional() || property.numDimensions() != 1 || !(property.type() instanceof UnsignedByteType))
+        if (property.isOptional())
+            throw new IllegalArgumentException(property.toString());
+        if (property.type() instanceof String) {
+            // A spec-compliant string property (StringProperty): getAt()
+            // yields the String of the current element index.
+            final GeffProperty<String> p = Cast.unchecked(property);
+            return p::getAt;
+        }
+        if (property.numDimensions() != 1 || !(property.type() instanceof UnsignedByteType))
             throw new IllegalArgumentException(property.toString());
         final GeffProperty<String> p = new VarLengthAsStringProperty(Cast.unchecked(property));
         return p::getAt;
     }
 
     public static Supplier<MaybeString> asMaybeStringSupplier(final GeffProperty<?> property) {
+        if (property.type() instanceof String) {
+            // A spec-compliant string property (StringProperty).
+            final GeffProperty<String> p = Cast.unchecked(property);
+            final MaybeString v = new MaybeString();
+            return () -> {
+                if (v.setPresent(!p.isMissing()))
+                    v.set(p.getAt());
+                return v;
+            };
+        }
         if (property.numDimensions() != 1 || !(property.type() instanceof UnsignedByteType))
             throw new IllegalArgumentException(property.toString());
         final GeffProperty<String> p = new VarLengthAsStringProperty(Cast.unchecked(property));
