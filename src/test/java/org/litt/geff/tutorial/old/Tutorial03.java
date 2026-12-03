@@ -1,4 +1,4 @@
-package org.litt.geff.tutorial;
+package org.litt.geff.tutorial.old;
 
 import static org.litt.geff.bind.Construction.buildElements;
 
