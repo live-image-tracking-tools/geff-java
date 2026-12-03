@@ -1,0 +1,157 @@
+## Step 12 — Var-length properties, and the Suppliers
+
+Step 11 read fixed-length, non-optional properties. This step completes the picture: the per-element value of a property can be a n-dimensional array of **variable length** (the polygon of step 5, the mesh of step 8), and it can be **missing** (step 4). The reading side exposes both, and the `Suppliers` class is the bridge towards plain Java: it turns a `GeffProperty` into suppliers of primitives, arrays, `Optional` or `Maybe` objects, taking care of the missing mask along the way.
+
+The full source is `Tutorial12VarLengthAndSuppliers`. We read the meshes of step 8. Vertices are a var-length, optional property. Then we use a small string property, written in the very same tutorial.
+
+### A var-length property, manually
+
+We load manually once more. For the same reason as in step 11, to see what a property *is*; a true reader loads all properties of an element type in one call (step 13). The mesh vertices of step 8 are var-length, so `loadProperty` takes **three** array paths this time:
+
+```java
+GeffProperty< FloatType > mesh = IoUtils.loadProperty( n5, "mesh_vertices", new ElementIndex(),
+        "nodes/props/mesh_vertices/values",
+        "nodes/props/mesh_vertices/missing",
+        "nodes/props/mesh_vertices/data" );
+System.out.println( "mesh = " + mesh );
+// prints:
+//   mesh = GeffProperty<FloatType>{identifier="mesh_vertices", varlength[2], optional}
+```
+
+The per-element value of this property is 2-dimensional: an array of *n* vertices, each with 3 coordinates (x, y, z). The number of vertices is a property of **each element**: it varies from element to element. And some elements have no mesh at all (`optional`).
+
+**What lands on disk is worth a detour.** For a var-length property, the Zarr `values` array does **not** hold the values: it holds one row per element, `[offset, shape...]`, where `offset` is the position of the element's data in the `data` array, and `shape` is the shape of the per-element array in *numpy order* (slowest axis first): `[n_vertices, 3]` for a mesh. The `data` array holds the payload of all the elements concatenated, in C-order: for a mesh, `x0, y0, z0, x1, y1, z1, ...`, X,Y,Z interleaved per vertex, exactly the flat convention of the write side (step 8).
+
+The reader reassembles this: `values()` exposes the current element's array as a slice over the `data` array, with the imglib2 dimensions the numpy ones **reversed** (as always when a Zarr array enters the imglib2 world): imglib2 dimension 0 is the coordinates, dimension 1 the vertices. The vertices are in the last, fastest dimension, so that iterating the slice with a cursor walks the flat array in X,Y,Z-interleaved order.
+
+```java
+mesh.numElements()   // 3
+mesh.numDimensions() // 2 — the rank of the per-element value (vertices x coordinates)
+
+for ( int i = 0; i < mesh.numElements(); ++i )
+{
+    mesh.elementIndex().set( i );
+    // ... mesh.values().max( d ) - mesh.values().min( d ) + 1 for d = 0, 1
+}
+// prints:
+//   0: isMissing = false, values() shape = 3x4
+//   1: isMissing = false, values() shape = 3x4
+//   2: isMissing = true, values() shape = 0x0
+```
+
+The per-element **shape varies**: elements 0 and 1 carry a tetrahedron (4 vertices), element 2 is missing. For a missing element, `values()` is an **empty interval** (0x0). But the missing mask remains the authority: `isMissing()` is the reliable way to detect a missing element.
+
+Reading the values: `getAt( p, q )` takes imglib2 indices, so `(p, q) = (coordinate, vertex)`:
+
+```java
+mesh.elementIndex().set( 0 );
+mesh.getAt( 0, 0 ).get() // 11.654701 — x of vertex 0
+mesh.getAt( 1, 0 ).get() // 21.654701 — y of vertex 0
+mesh.getAt( 2, 0 ).get() // 31.654701 — z of vertex 0
+```
+
+And the warning of step 11 applies as-is: reading a **missing** element without gating on `isMissing()` returns unspecified data. Here, whatever the payload array holds at the offset of the missing element. Suppliers, below, take care of the mask.
+
+### Suppliers: the consumer-facing idiom
+
+The `GeffProperty` abstraction is built on imglib2. Many consumers do not want an imglib2 API: they want a `double`, a `double[]`, or an `Optional`/Java-object wrapper for the missing case. The `Suppliers` class adapts a `GeffProperty` to such functional interfaces.
+
+Crucially, **a supplier reads the current element**: it closes over the element index shared with the property. You set the element with `elementIndex().set( i )`, then call the supplier. This is exactly how the annotation-based constructors of step 14 feed their parameters.
+
+A vector supplier for the mesh vertices. The property type is `FloatType` (the mesh dtype is `float32` per the spec), so the supplier returns a `float[]`:
+
+```java
+Supplier< float[] > meshSupplier = Suppliers.asFloatArraySupplier( mesh );
+for ( int i = 0; i < mesh.numElements(); ++i )
+{
+    mesh.elementIndex().set( i );
+    if ( mesh.isMissing() )
+        System.out.println( i + ": missing" );
+    else
+    {
+        float[] verts = meshSupplier.get();
+        System.out.println( i + ": mesh of " + ( verts.length / 3 ) + " vertices, first vertex: ( "
+                + verts[ 0 ] + ", " + verts[ 1 ] + ", " + verts[ 2 ] + " )" );
+    }
+}
+// prints:
+//   0: mesh of 4 vertices, first vertex: ( 11.654701, 21.654701, 31.654701 )
+//   1: mesh of 4 vertices, first vertex: ( 12.577351, 21.57735, 31.57735 )
+//   2: missing
+```
+
+Note the flat, X,Y,Z-interleaved order: the supplier walks the slice with a cursor, which reproduces the C-order flattening of the spec.
+
+The optional case is handled by the `Maybe*` flavors: the supplier returns a `Maybe` object that reports whether the element is present:
+
+```java
+Supplier< MaybeFloatArray > meshMaybeSupplier = Suppliers.asMaybeFloatArraySupplier( mesh );
+for ( int i = 0; i < mesh.numElements(); ++i )
+{
+    mesh.elementIndex().set( i );
+    MaybeFloatArray maybe = meshMaybeSupplier.get();
+    if ( maybe.isPresent() )
+        System.out.println( i + ": present, " + maybe.get().length / 3 + " vertices" );
+    else
+        System.out.println( i + ": empty Maybe" );
+}
+// prints:
+//   0: present, 4 vertices
+//   1: present, 4 vertices
+//   2: empty Maybe
+```
+
+> **Warning: the `Maybe*` suppliers reuse a single `Maybe` instance** (and a single scratch array) across calls. There is no allocation per element. Do not **retain** the returned `Maybe` or its array: copy what you need out of it before the next call. This is similar to what ImgLib2 does with its Type when iterating over an image.
+
+Scalar suppliers work the same way. The `x` property of the minimal graph of step 1 (scalar, not optional) reads through `Suppliers.asDoubleSupplier( x )`, giving `1.0`, `4.0`, `7.0`. And for an **optional** scalar, the `OptionalDouble` flavor gates on the missing mask for you . This fixes the ungated-read hazard of step 11:
+
+```java
+Supplier< OptionalDouble > radiusSupplier = Suppliers.asOptionalDoubleSupplier( radius );
+for ( int i = 0; i < radius.numElements(); ++i )
+{
+    radius.elementIndex().set( i );
+    OptionalDouble r = radiusSupplier.get();
+    System.out.println( i + ": radius = " + ( r.isPresent() ? r.getAsDouble() : "MISSING" ) );
+}
+// prints:
+//   0: radius = 0.5
+//   1: radius = MISSING
+//   2: radius = 0.7
+```
+
+A `MaybeDouble` flavor exists as well (`Maybe` is the allocation-free cousin of `Optional`, reused across calls like its array flavors).
+
+### Strings, end to end
+
+Strings are a special case: they are stored as a **var-length `uint8` property** whose values are the UTF-8 bytes of the string. The write side hides this behind a plain `ToStringFunction` accessor, and the read side exposes it through the `asMaybeStringSupplier` / `asStringSupplier` flavors. Let's write a small graph with labels, and read it back:
+
+```java
+record Labelled( long id, String label ) {}
+
+List< Labelled > nodes = List.of(
+        new Labelled( 0, "apical" ),
+        new Labelled( 1, "basal" ),
+        new Labelled( 2, "side" ) );
+
+GeffPropertyWriter< Labelled > nodeWriter = new GeffPropertyWriter<>( nodes, ElementType.NODE );
+nodeWriter.id( Labelled::id )
+        .add( "label", Labelled::label );
+```
+
+The write path is unchanged from the earlier steps. Reading back, the property loads as a 1-dimensional var-length `uint8` property: each element holds a 1D array of bytes, the UTF-8 encoding of its string. The string supplier decodes it:
+
+```java
+Supplier< MaybeString > labelSupplier = Suppliers.asMaybeStringSupplier( label );
+for ( int i = 0; i < label.numElements(); ++i )
+{
+    label.elementIndex().set( i );
+    MaybeString maybe = labelSupplier.get();
+    System.out.println( i + ": label = " + maybe.get() );
+}
+// prints:
+//   0: label = apical
+//   1: label = basal
+//   2: label = side
+```
+
+The `asMaybeStringSupplier` flavor gates on the missing mask when the property is optional. Native string support (Zarr's `vlen-utf8` dtype) is planned; until then, this is how strings round-trip.
