@@ -16,6 +16,7 @@ import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
+import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Maybe.MaybeFloatArray;
 import org.litt.geff.props.Maybe.MaybeString;
@@ -250,13 +251,14 @@ public class Tutorial12VarLengthAndSuppliers
 			// Strings, end to end.
 			// ------------------------------------------------------------------------
 			/*
-			 * Strings are a special case: the Zarr arrays of the spec do not
-			 * carry them natively here. They are stored as a VAR-LENGTH uint8
-			 * property whose values are the UTF-8 bytes of the string. The
-			 * write side hides this behind a plain ToStringFunction accessor,
-			 * and the read side exposes it through the asMaybeStringSupplier /
-			 * asStringSupplier flavors. Let's write a small graph with labels,
-			 * and read it back.
+			 * Strings are a special case: the Zarr arrays of the spec are
+			 * numbers, but the GEFF specification mandates string values as a
+			 * Zarr "string" dataset with the "vlen-utf8" codec (a variable-
+			 * length UTF-8 extension). The write side hides this entirely
+			 * behind a plain ToStringFunction accessor, and the read side
+			 * exposes it through the asMaybeStringSupplier / asStringSupplier
+			 * flavors. Let's write a small graph with labels, and read it
+			 * back.
 			 */
 			final Path labelsPath = Tutorial01MinimalGraph.tutorialDir.resolve( "labels.zarr" );
 			FileUtils.deleteDirectory( labelsPath.toFile() );
@@ -280,19 +282,19 @@ public class Tutorial12VarLengthAndSuppliers
 				metadata.write( n5w );
 			}
 
-			// And read the labels back, via the string supplier:
+			// And read the labels back, via the string supplier. Discovery
+			// on read goes through the metadata, which now reports the
+			// property as dtype "str".
 			try (N5Reader n5r = IoUtils.openZarrReader( labelsPath.toString() ))
 			{
-				@SuppressWarnings( "unchecked" )
-				final GeffProperty< UnsignedByteType > label = ( GeffProperty< UnsignedByteType > ) IoUtils.loadProperty( n5r, "label", new ElementIndex(),
-						"nodes/props/label/values", null, "nodes/props/label/data" );
+				final GeffProperties labelProps = IoUtils.loadProperties( n5r, ElementType.NODE );
+				final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) labelProps.property( "label" );
 				System.out.println( "\nlabel = " + label );
 				// prints:
-				// label = GeffProperty<UnsignedByteType>{identifier="label",
-				// varlength[1]}
+				// label = GeffProperty<String>{identifier="label", scalar}
 				//
-				// A 1-dimensional var-length property: each element holds a
-				// 1D array of bytes, the UTF-8 encoding of its string.
+				// A 0-dimensional property: each element holds one String,
+				// decoded from the vlen-utf8 chunks of the dataset.
 
 				final Supplier< MaybeString > labelSupplier = Suppliers.asMaybeStringSupplier( label );
 				for ( int i = 0; i < label.numElements(); ++i )
@@ -307,9 +309,7 @@ public class Tutorial12VarLengthAndSuppliers
 				// 2: label = side
 				//
 				// The asMaybeStringSupplier flavor gates on the missing mask
-				// when the property is optional. Native string support
-				// (Zarr's vlen-utf8 dtype) is planned; until then, this is
-				// how strings round-trip.
+				// when the property is optional (add(..., ToMaybeStringFunction)).
 			}
 		}
 	}

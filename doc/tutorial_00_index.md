@@ -29,7 +29,7 @@ Each step is a runnable class in `src/test/java/org/litt/geff/tutorial/` and a m
 | Step | Tutorial | What you learn |
 |------|----------|----------------|
 | 11 | `Tutorial11ReadingProperties` | The `GeffProperty` abstraction: what a property is on disk (the `values`, `missing` and `data` arrays), lazy reading through n5-imglib2, per-element dimensionality, iterating elements, and the `convert()` decorator. |
-| 12 | `Tutorial12VarLengthAndSuppliers` | Var-length and optional properties from the reading side, and the `Suppliers`: plain functional interfaces that read the current element, with `Maybe`/`Optional` flavors that gate on the missing mask. Strings, stored and read as var-length `uint8`. |
+| 12 | `Tutorial12VarLengthAndSuppliers` | Var-length and optional properties from the reading side, and the `Suppliers`: plain functional interfaces that read the current element, with `Maybe`/`Optional` flavors that gate on the missing mask. Strings, written and read as spec-compliant Zarr `string` datasets (`vlen-utf8`). |
 | 13 | `Tutorial13LoadingProperties` | The true-reader idiom: `GeffProperties.loadProperties` loads all the properties of an element type in one call, with a shared element index; retrieving by identifier, nested geff groups via the related objects, and the `put()` escape hatch. |
 | 14 | `Tutorial14BindFramework` | The bind framework: describe your element type with a builder annotated `@NodeConstructor`/`@FromProperty`/`@FromId`, and the framework constructs your objects from the file, converting types automatically; `ElementCreator` to drive the loop yourself. |
 
