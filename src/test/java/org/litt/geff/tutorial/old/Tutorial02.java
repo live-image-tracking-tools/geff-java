@@ -1,4 +1,4 @@
-package org.litt.geff.tutorial;
+package org.litt.geff.tutorial.old;
 
 import java.util.Arrays;
 import java.util.function.Supplier;

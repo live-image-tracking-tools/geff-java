@@ -1,4 +1,4 @@
-package org.litt.geff.tutorial;
+package org.litt.geff.tutorial.old;
 
 import net.imglib2.type.numeric.real.DoubleType;
 import net.imglib2.type.numeric.real.FloatType;
