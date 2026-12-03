@@ -298,7 +298,7 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToIntArrayFunction<O> supplier)     {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToLongArrayFunction<O> supplier)    {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToFloatArrayFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier)  {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier)  {return add(PropertyAdapters.wrap(identifier, supplier));}
     public GeffPropertyWriter<O> add(final String identifier, final ToBooleanArrayFunction<O> supplier) {return add(identifier, supplier, null);}
 
     public GeffPropertyWriter<O> add(final String identifier, final ToByteArrayFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
@@ -346,6 +346,27 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToFloatArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
+
+
+    /**
+     * Adds a fixed-length n-dimensional property: the accessor returns the
+     * flat array of one element's entry in C order (numpy: last dimension
+     * fastest), e.g. the 9 entries of a 3x3 covariance matrix, row-major, and
+     * {@code dimensions} is the per-element shape in numpy order (slowest axis
+     * first). The shape is the same for all elements. Nullable accessors: a
+     * null return value marks the element's entry as missing.
+     *
+     * @param identifier
+     *            the property identifier
+     * @param supplier
+     *            a flat array accessor, or null for a missing entry
+     * @param dimensions
+     *            the per-element shape in numpy order (slowest axis first),
+     *            e.g. {@code {3, 3}} for a covariance matrix
+     */
+    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier, final long[] dimensions) {
+        return add(PropertyAdapters.wrap(identifier, supplier, dimensions));
+    }
 
 
 
@@ -526,11 +547,11 @@ public class GeffPropertyWriter<O> {
     {
         if ( a == null )
             return 0;
-        if ( a instanceof float[] f )
+        if ( a instanceof final float[] f )
             return f.length;
-        if ( a instanceof double[] d )
+        if ( a instanceof final double[] d )
             return d.length;
-        if ( a instanceof long[] l )
+        if ( a instanceof final long[] l )
             return l.length;
         return 0;
     }
