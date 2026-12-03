@@ -26,6 +26,7 @@ import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.GeffProperties;
+import org.litt.geff.validate.GeffValidationException;
 import org.litt.geff.validate.GeffValidator;
 
 import net.imglib2.RandomAccessibleInterval;
@@ -175,7 +176,7 @@ public class GeffPropertyWriterMeshTest
 			final GeffPropertyWriter< MN > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< MN > ) n -> n.id(), "<u8" );
 			writer.addMesh( vertsFn, trisFn );
-			assertTrue( assertThrows( IllegalArgumentException.class, () -> writer.write( n5, null, 0 ) )
+			assertTrue( assertThrows( GeffValidationException.class, () -> writer.write( n5, null, 0 ) )
 					.getMessage().contains( "[0, 3)" ) );
 		}
 
@@ -205,7 +206,7 @@ public class GeffPropertyWriterMeshTest
 			final GeffPropertyWriter< MN > writer = new GeffPropertyWriter<>( nodes, ElementType.NODE )
 					.id( ( java.util.function.ToLongFunction< MN > ) n -> n.id(), "<u8" );
 			writer.addMesh( vertsFn, trisFn, vnormsFn, tnormsFn );
-			assertTrue( assertThrows( IllegalArgumentException.class, () -> writer.write( n5, null, 0 ) )
+			assertTrue( assertThrows( GeffValidationException.class, () -> writer.write( n5, null, 0 ) )
 					.getMessage().contains( "vertex_normals" ) );
 		}
 	}

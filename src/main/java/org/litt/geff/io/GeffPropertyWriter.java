@@ -685,7 +685,7 @@ public class GeffPropertyWriter<O> {
 
         // Fail eagerly on malformed mesh data before anything is written.
         if (meshMetadata != null)
-            GeffValidator.validateMesh(meshMetadata, 3, new GeffProperties(elementType, id, props));
+            GeffValidator.validateMesh(meshMetadata, 3, new GeffProperties(elementType, id, props)).throwIfInvalid();
 
         final Compression compression = optionalCompression != null ? optionalCompression : new RawCompression();
         IoUtils.writeProperty(n5, Cast.unchecked(id), DatasetPaths.ofId(elementType, geffGroup), idDType, compression, chunkSize);
