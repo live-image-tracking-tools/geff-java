@@ -578,6 +578,133 @@ def test_with_polygon():
     return True
 
 
+def test_with_ellipsoid():
+    """Test round-trip of a GEFF file with an ellipsoid shape property.
+
+    The ellipsoid property is a fixed-length (N, d, d) covariance matrix,
+    tagged through the `geff/ellipsoid` attribute of the metadata (the
+    geff PR #476 spec; the covariance test above covers the older flat
+    (N, cols) vector convention, without the tag). geff-python 1.4.0.1.3
+    predates the ellipsoid spec, so the file is created with geff-python
+    for the basic graph, and the covariance array and the ellipsoid
+    attribute are added by hand through the zarr API — like the
+    covariance test, but editing the Zarr v3 `zarr.json` attributes.
+
+    At the end, the test probes geff issue #474 (F7): the
+    `validate_ellipsoid` of the pinned geff version demands
+    `covariance.ndim == spatial_dim + 1`, which only holds for 2D, so it
+    rejects 3D (N, 3, 3) covariances. The test asserts that documented
+    failure; if it ever stops raising, update this check.
+    """
+    import numpy as np
+    import zarr
+    from geff.testing.data import create_dummy_in_mem_geff
+    from geff.core_io import write_arrays
+
+    print("\n" + "=" * 60)
+    print("TEST: GEFF with an ellipsoid property")
+    print("=" * 60)
+
+    original_path = DATA_DIR / "ellipsoid_original.zarr"
+    roundtrip_path = DATA_DIR / "ellipsoid_roundtrip.zarr"
+
+    if original_path.exists():
+        shutil.rmtree(original_path)
+    if roundtrip_path.exists():
+        shutil.rmtree(roundtrip_path)
+
+    print("\n1. Creating mock GEFF with Python...")
+    num_nodes = 5
+    memory_geff = create_dummy_in_mem_geff(
+        node_id_dtype="uint",
+        node_axis_dtypes={"position": "float64", "time": "float64"},
+        directed=False,
+        num_nodes=num_nodes,
+        num_edges=4,
+    )
+    write_arrays(str(original_path), **memory_geff)
+
+    # Add the covariance3d array: symmetric positive-definite (N, 3, 3),
+    # the shape the geff PR #476 spec prescribes.
+    rng = np.random.default_rng(7)
+    covs = np.empty((num_nodes, 3, 3))
+    for i in range(num_nodes):
+        a = rng.normal(size=(3, 3)) + np.eye(3) * 2
+        covs[i] = a @ a.T
+
+    store = zarr.open(str(original_path), mode="a")
+    store.create_array("nodes/props/covariance3d/values", data=covs)
+
+    # Register the property and tag it as the ellipsoid shape, in the
+    # Zarr v3 attributes (zarr.json), NOT the v2 .zattrs.
+    attrs = dict(store.attrs)
+    attrs["geff"]["node_props_metadata"]["covariance3d"] = {
+        "identifier": "covariance3d",
+        "dtype": "float64",
+        "varlength": False,
+    }
+    attrs["geff"]["ellipsoid"] = "covariance3d"
+    store.attrs.update(attrs)
+
+    print(f"   Added covariance3d {covs.shape}, ellipsoid tag set")
+
+    print("\n2. Running Java round-trip...")
+    result = run_java_roundtrip(original_path, roundtrip_path)
+
+    if result.returncode != 0:
+        print(f"\n   JAVA FAILED (exit code {result.returncode})")
+        print("   STDOUT:", result.stdout)
+        print("   STDERR:", result.stderr)
+        return False
+
+    print("   Java completed successfully")
+
+    print("\n3. Comparing original vs round-tripped...")
+    if not check_equiv_with_tolerances(original_path, roundtrip_path):
+        return False
+
+    rt_store = zarr.open(str(roundtrip_path), mode="r")
+    try:
+        rt_covs = rt_store["nodes/props/covariance3d/values"][:]
+    except Exception as e:
+        print(f"   FAILED: could not read the round-tripped covariance: {e}")
+        return False
+
+    if not np.allclose(covs, rt_covs, atol=1e-9):
+        print("   FAILED: covariance3d mismatch")
+        return False
+
+    rt_ellipsoid = dict(rt_store.attrs)["geff"].get("ellipsoid")
+    if rt_ellipsoid != "covariance3d":
+        print(f"   FAILED: ellipsoid tag lost, got {rt_ellipsoid!r}")
+        return False
+
+    print(
+        "   PASSED: (N, 3, 3) covariance and the ellipsoid tag survive the Java round-trip!"
+    )
+
+    # Probe geff issue #474 (F7): validate_ellipsoid of the pinned geff
+    # version rejects 3D covariances (it demands ndim == spatial_dim + 1,
+    # which only holds for 2D). Java-side validation follows the spec, not
+    # this bug. If this stops raising, F7 was fixed upstream and this
+    # check must be updated.
+    print("\n4. Probing geff issue #474 (validate_ellipsoid vs 3D covariance)...")
+    from geff_spec import Axis
+    from geff.validate.shapes import validate_ellipsoid
+
+    axes = [Axis(name=name, type="space") for name in ("x", "y", "z")]
+    try:
+        validate_ellipsoid(covs, axes)
+    except ValueError as e:
+        print(f"   PASSED: behaves as documented (validate_ellipsoid rejects 3D): {e}")
+        return True
+    print(
+        "   UNEXPECTED: validate_ellipsoid accepted a 3D covariance. geff issue"
+        " #474 was fixed upstream; update this check."
+    )
+    return False
+
+
 def test_with_covariance():
     """Test round-trip of GEFF with covariance2d and covariance3d node properties."""
     import numpy as np
@@ -620,22 +747,17 @@ def test_with_covariance():
     store["nodes/props/covariance3d/values"] = cov3d
 
     # Register covariance props in node_props_metadata so Java writes them back.
-    import json
-
-    zattrs_path = original_path / ".zattrs"
-    with open(zattrs_path) as f:
-        attrs = json.load(f)
+    # Zarr v3 containers have no .zattrs: the metadata lives in the
+    # attributes of zarr.json, edited here through the zarr API. (This was
+    # the known issue F5; fixed 2026-12-03.)
+    attrs = dict(store.attrs)
     for prop, dtype in [("covariance2d", "float64"), ("covariance3d", "float64")]:
         attrs["geff"]["node_props_metadata"][prop] = {
             "identifier": prop,
             "dtype": dtype,
             "varlength": False,
-            "unit": None,
-            "name": None,
-            "description": None,
         }
-    with open(zattrs_path, "w") as f:
-        json.dump(attrs, f)
+    store.attrs.update(attrs)
 
     print(f"   Added covariance2d {cov2d.shape} and covariance3d {cov3d.shape}")
 
@@ -700,15 +822,13 @@ def main():
     # results["missing"] = test_with_missing()
     results["string_props"] = test_with_string_props()
     results["polygon"] = test_with_polygon()
+    results["ellipsoid"] = test_with_ellipsoid()
     try:
         results["covariance"] = test_with_covariance()
     except Exception as e:
-        # Known issue, owned elsewhere: the test hand-edits the root
-        # .zattrs file, which does not exist in Zarr v3 containers.
-        print(
-            f"\n  ERROR in covariance test (known issue, owned elsewhere):"
-            f" {type(e).__name__}: {e}"
-        )
+        # F5 (the .zattrs hand-edit) was fixed on 2026-12-03; this safety
+        # net remains in case the test regresses.
+        print(f"\n  ERROR in covariance test: {type(e).__name__}: {e}")
         results["covariance"] = False
 
     # Summary
@@ -727,7 +847,7 @@ def main():
 
     # Return non-zero if any critical tests failed
     # Non-critical cases are allowed to differ in known unsupported areas.
-    critical_tests = ["basic_3d", "basic_2d", "polygon", "covariance"]
+    critical_tests = ["basic_3d", "basic_2d", "polygon", "covariance", "ellipsoid"]
     critical_passed = all(results.get(t, False) for t in critical_tests)
 
     sys.exit(0 if critical_passed else 1)
