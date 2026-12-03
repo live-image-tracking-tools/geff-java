@@ -32,6 +32,7 @@ import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.Suppliers;
+import org.litt.geff.validate.GeffValidationException;
 import org.litt.geff.validate.GeffValidator;
 
 /**
@@ -143,7 +144,8 @@ public class GeffPropertyWriterMetadataBuilderTest
 		try (final N5Reader n5 = IoUtils.openZarrReader( dir.resolve( "axes.geff" ).toString() ))
 		{
 			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
-			assertThrows( IllegalArgumentException.class, () -> GeffValidator.validateMesh( metadata2, props ) );
+			// The mesh-only validator reports rather than throws.
+			assertFalse( GeffValidator.validateMesh( metadata2, props ).isValid() );
 		}
 
 		// 3 space axes: build() succeeds, and the mesh validates. The geff
