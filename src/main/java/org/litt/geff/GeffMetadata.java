@@ -1141,8 +1141,8 @@ public class GeffMetadata
 	}
 
 	/**
-	 * Creates a new, empty builder. The {@code geff_version} and the graph
-	 * directedness are left unset and must be set before {@link #build()}.
+	 * Creates a new, empty builder. The default {@code geff_version} and the
+	 * graph directedness (true) are used by default.
 	 *
 	 * @return a new builder.
 	 */
