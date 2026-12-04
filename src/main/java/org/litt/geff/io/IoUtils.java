@@ -47,6 +47,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.reflect.TypeToken;
 
 import net.imglib2.Cursor;
@@ -1254,12 +1255,26 @@ public class IoUtils
 	 *            the missing flags, as a 1-dimensional imglib2 interval with
 	 *            one element per graph element (non-zero is missing)
 	 */
-	private static void writeV3BoolDataset(
+	/**
+	 * Writes the parent groups and the {@code zarr.json} of a hand-written
+	 * Zarr v3 dataset: a 1-D array of the given length, data type, fill value
+	 * and codecs, with a single regular chunk (chunk sizes must be strictly
+	 * positive) and the default {@code /} chunk-key encoding. Callers then
+	 * write their chunk as {@code c/0}.
+	 * <p>
+	 * This is the shared template of the dataset types n5-zarr cannot write
+	 * itself and geff-java writes by hand (currently {@code bool} for the
+	 * missing masks, and {@code string} for string properties); the template
+	 * keeps their {@code zarr.json} from drifting apart.
+	 */
+	private static String writeV3ManualDatasetZarrJson(
 			final ZarrV3KeyValueWriter n5,
 			final String dataset,
-			final RandomAccessibleInterval< UnsignedByteType > missing )
+			final long n,
+			final String dataType,
+			final JsonElement fillValue,
+			final JsonArray codecs )
 	{
-		final long n = missing.dimension( 0 );
 		final KeyValueAccess access = n5.getKeyValueAccess();
 		final String normalized = N5URI.normalizeGroupPath( dataset );
 
@@ -1275,7 +1290,7 @@ public class IoUtils
 		final JsonArray shape = new JsonArray();
 		shape.add( n );
 		json.add( "shape", shape );
-		json.addProperty( "data_type", "bool" );
+		json.addProperty( "data_type", dataType );
 		final JsonObject chunkGrid = new JsonObject();
 		chunkGrid.addProperty( "name", "regular" );
 		final JsonObject chunkGridConf = new JsonObject();
@@ -1290,16 +1305,23 @@ public class IoUtils
 		chunkKeyConf.addProperty( "separator", "/" );
 		chunkKeyEncoding.add( "configuration", chunkKeyConf );
 		json.add( "chunk_key_encoding", chunkKeyEncoding );
-		json.addProperty( "fill_value", false );
-		final JsonArray codecs = new JsonArray();
-		final JsonObject bytesCodec = new JsonObject();
-		bytesCodec.addProperty( "name", "bytes" );
-		codecs.add( bytesCodec );
+		json.add( "fill_value", fillValue );
 		json.add( "codecs", codecs );
 		json.add( "attributes", new JsonObject() );
 
 		access.createDirectories( access.compose( n5.getURI(), normalized ) );
 		access.write( access.compose( n5.getURI(), normalized, "zarr.json" ), ReadData.from( json.toString().getBytes( StandardCharsets.UTF_8 ) ) );
+		return normalized;
+	}
+
+	private static void writeV3BoolDataset(
+			final ZarrV3KeyValueWriter n5,
+			final String dataset,
+			final RandomAccessibleInterval< UnsignedByteType > missing )
+	{
+		final long n = missing.dimension( 0 );
+		final KeyValueAccess access = n5.getKeyValueAccess();
+		final String normalized = writeV3ManualDatasetZarrJson( n5, dataset, n, "bool", new JsonPrimitive( false ), boolCodecs() );
 
 		if ( n == 0 )
 			return;
@@ -1311,6 +1333,16 @@ public class IoUtils
 		while ( cursor.hasNext() )
 			chunk[ i++ ] = cursor.next().get() != 0 ? ( byte ) 1 : ( byte ) 0;
 		access.write( access.compose( n5.getURI(), normalized, "c", "0" ), ReadData.from( chunk ) );
+	}
+
+	/** The codecs of a hand-written bool dataset: the plain {@code bytes} codec. */
+	private static JsonArray boolCodecs()
+	{
+		final JsonArray codecs = new JsonArray();
+		final JsonObject bytesCodec = new JsonObject();
+		bytesCodec.addProperty( "name", "bytes" );
+		codecs.add( bytesCodec );
+		return codecs;
 	}
 
 	/**
@@ -1332,45 +1364,11 @@ public class IoUtils
 	{
 		final long n = property.numElements();
 		final KeyValueAccess access = n5.getKeyValueAccess();
-		final String normalized = N5URI.normalizeGroupPath( dataset );
-
-		// Parent groups. The values dataset path is like
-		// "nodes/props/label/values": create the parent group defensively,
-		// like writeV3BoolDataset.
-		final int lastSlash = normalized.lastIndexOf( '/' );
-		n5.createGroup( lastSlash < 0 ? "/" : normalized.substring( 0, lastSlash ) );
-
-		final JsonObject json = new JsonObject();
-		json.addProperty( "zarr_format", 3 );
-		json.addProperty( "node_type", "array" );
-		final JsonArray shape = new JsonArray();
-		shape.add( n );
-		json.add( "shape", shape );
-		json.addProperty( "data_type", "string" );
-		final JsonObject chunkGrid = new JsonObject();
-		chunkGrid.addProperty( "name", "regular" );
-		final JsonObject chunkGridConf = new JsonObject();
-		final JsonArray chunkShape = new JsonArray();
-		chunkShape.add( Math.max( n, 1 ) ); // chunk sizes must be strictly positive
-		chunkGridConf.add( "chunk_shape", chunkShape );
-		chunkGrid.add( "configuration", chunkGridConf );
-		json.add( "chunk_grid", chunkGrid );
-		final JsonObject chunkKeyEncoding = new JsonObject();
-		chunkKeyEncoding.addProperty( "name", "default" );
-		final JsonObject chunkKeyConf = new JsonObject();
-		chunkKeyConf.addProperty( "separator", "/" );
-		chunkKeyEncoding.add( "configuration", chunkKeyConf );
-		json.add( "chunk_key_encoding", chunkKeyEncoding );
-		json.addProperty( "fill_value", "" );
 		final JsonArray codecs = new JsonArray();
 		final JsonObject vlenCodec = new JsonObject();
 		vlenCodec.addProperty( "name", "vlen-utf8" );
 		codecs.add( vlenCodec );
-		json.add( "codecs", codecs );
-		json.add( "attributes", new JsonObject() );
-
-		access.createDirectories( access.compose( n5.getURI(), normalized ) );
-		access.write( access.compose( n5.getURI(), normalized, "zarr.json" ), ReadData.from( json.toString().getBytes( StandardCharsets.UTF_8 ) ) );
+		final String normalized = writeV3ManualDatasetZarrJson( n5, dataset, n, "string", new JsonPrimitive( "" ), codecs );
 
 		if ( n == 0 )
 			return;
