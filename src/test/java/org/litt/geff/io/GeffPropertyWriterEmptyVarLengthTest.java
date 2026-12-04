@@ -41,7 +41,7 @@ public class GeffPropertyWriterEmptyVarLengthTest
 		final String geffPath = tempDir.resolve( "empty_names.geff" ).toString();
 		try (final N5Writer n5 = IoUtils.createZarrWriter( geffPath ))
 		{
-			assertDoesNotThrow( () -> IoUtils.writeProperties( n5, props, null, 0, null ) );
+			assertDoesNotThrow( () -> PropertyWriter.writeProperties( n5, props, null, 0, null ) );
 		}
 
 		// The metadata must still be writable (and the reader must find it).

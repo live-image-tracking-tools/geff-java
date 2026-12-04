@@ -94,11 +94,11 @@ public class RoundTrip
 			try (final N5Writer out = IoUtils.createZarrWriter( outputPath ))
 			{
 				System.out.println( "Writing nodes..." );
-				IoUtils.writeProperties( out, nodes, null, 0, null );
+				PropertyWriter.writeProperties( out, nodes, null, 0, null );
 				if ( edges != null )
 				{
 					System.out.println( "Writing edges..." );
-					IoUtils.writeProperties( out, edges, null, 0, null );
+					PropertyWriter.writeProperties( out, edges, null, 0, null );
 				}
 			}
 			System.out.println( "Writing metadata..." );

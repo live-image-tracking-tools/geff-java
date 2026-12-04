@@ -247,7 +247,7 @@ public class VarLengthNdTest
 				.createGeffProperties();
 		try (final N5Writer n5 = IoUtils.createZarrWriter( path ))
 		{
-			IoUtils.writeProperties( n5, props, null, 0, null );
+			PropertyWriter.writeProperties( n5, props, null, 0, null );
 		}
 	}
 
