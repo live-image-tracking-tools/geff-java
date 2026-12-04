@@ -68,7 +68,7 @@ public final class GeffValidator
 	 *            the geff metadata of the graph
 	 * @param nodes
 	 *            the loaded node properties of the graph, e.g. from
-	 *            {@link IoUtils#loadProperties}
+	 *            {@link PropertyReader#loadProperties}
 	 * @return a report of every violation found; an empty report when the
 	 *         graph is valid.
 	 */
@@ -85,7 +85,7 @@ public final class GeffValidator
 	 *            the geff metadata of the graph
 	 * @param nodes
 	 *            the loaded node properties of the graph, e.g. from
-	 *            {@link IoUtils#loadProperties}
+	 *            {@link PropertyReader#loadProperties}
 	 * @param edges
 	 *            the loaded edge properties of the graph, or {@code null} for
 	 *            a node-only graph
