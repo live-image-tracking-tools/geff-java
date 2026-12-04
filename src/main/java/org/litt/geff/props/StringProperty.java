@@ -79,7 +79,7 @@ public class StringProperty implements GeffProperty< String >
 		return new StringProperty(
 				identifier,
 				values,
-				isOptional ? new ArrayImgFactory<>( new BitType() ).create( numElements ) : null,
+				isOptional && numElements > 0 ? new ArrayImgFactory<>( new BitType() ).create( numElements ) : null,
 				sharedElementIndex );
 	}
 
