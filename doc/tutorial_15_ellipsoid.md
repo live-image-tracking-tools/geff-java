@@ -65,7 +65,7 @@ GeffAxis z = GeffAxis.createSpaceAxis( "z", GeffAxis.UNIT_MICROMETER );
 The ellipsoid property loads like any other, and its per-element value is a (3, 3) matrix. Note `getAt( p, q )` takes imglib2 indices, where dimension 0 is the fastest one, and the imglib2 dimensions are the numpy ones reversed: dimension 0 is the matrix **column**, dimension 1 the matrix **row**. So `getAt( c, r )` returns the entry at row r, column c.
 
 ```java
-GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 @SuppressWarnings( "unchecked" )
 GeffProperty< DoubleType > covariance = ( GeffProperty< DoubleType > ) ( GeffProperty< ? > ) nodeProps.property( "covariance3d" );
 

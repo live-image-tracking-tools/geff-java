@@ -12,6 +12,7 @@ import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -127,7 +128,7 @@ public class Tutorial15Ellipsoid
 			// prints:
 			// Property for the ellipsoid shape: covariance3d
 
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< DoubleType > covariance = ( GeffProperty< DoubleType > ) ( GeffProperty< ? > ) nodeProps.property( "covariance3d" );
 

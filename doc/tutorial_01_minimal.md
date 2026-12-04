@@ -89,7 +89,7 @@ public static final void main( final String[] args ) throws IOException, GeffExc
 		System.out.println( "Directed graph? " + readMetadata.isDirected() );
 
 		// Properties are discovered from the metadata we just wrote.
-		final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+		final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 		final Set< String > keys = props.properties().keySet();
 		System.out.println( "Number of properties (id excluded): " + keys.size() );
 		System.out.println( "\nProperties (id excluded):" );
@@ -245,7 +245,7 @@ Then write everything over the same container in one block: `writer.write( n5 )`
 Reading is three steps:
 
 1. `GeffMetadata.readFromZarr( path )` reads the metadata (a fresh reader  is opened internally).
-2. `IoUtils.loadProperties( n5, ElementType.NODE )` loads the properties    *listed in the metadata* as a `GeffProperties` collection: the mandatory `id` plus one `GeffProperty` per declared property. Properties are imglib2-backed and lazy: only the chunks a property actually touches are read, so files larger than memory work out of the box.
+2. `PropertyReader.loadProperties( n5, ElementType.NODE )` loads the properties    *listed in the metadata* as a `GeffProperties` collection: the mandatory `id` plus one `GeffProperty` per declared property. Properties are imglib2-backed and lazy: only the chunks a property actually touches are read, so files larger than memory work out of the box.
 3. Access the values through a **shared element index**:   `props.elementIndex().set( i )` positions *all* the properties of the collection at once; `prop.getAt()` then returns the value of that one property for element `i`.
 
 The concrete imglib2 type of a property is fixed by the Zarr dtype in the file, which is only known at runtime: the `double` properties come back as `DoubleType`, and the `long` id (stored as `<u8`) comes back as `UnsignedLongType`. The `GeffProperty<T>` generic parameter carries no runtime check, so cast once when you fetch a property and keep it typed afterwards:

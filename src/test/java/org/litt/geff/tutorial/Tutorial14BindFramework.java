@@ -14,6 +14,7 @@ import org.litt.geff.bind.Construction.FromProperty;
 import org.litt.geff.bind.Construction.NodeConstructor;
 import org.litt.geff.bind.ElementCreator;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.Maybe.MaybeDouble;
@@ -133,7 +134,7 @@ public class Tutorial14BindFramework
 		final Path spheresPath = Tutorial01MinimalGraph.tutorialDir.resolve( "spheres-missing.zarr" );
 		try (N5Reader n5 = IoUtils.openZarrReader( spheresPath.toString() ))
 		{
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			final CellBuilder builder = new CellBuilder();
 			System.out.println( "\nbuildElements:" );
 			buildElements( builder, nodeProps );
@@ -218,7 +219,7 @@ public class Tutorial14BindFramework
 		final Path geffceptionPath = Tutorial01MinimalGraph.tutorialDir.resolve( "geffception.zarr" );
 		try (N5Reader n5 = IoUtils.openZarrReader( geffceptionPath.toString() ))
 		{
-			final GeffProperties coreProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+			final GeffProperties coreProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 			final TimestepBuilder builder = new TimestepBuilder();
 			buildElements( builder, coreProps );
 			System.out.println( "\nbuilt " + builder.cells.size() + " cells; first: " + builder.cells.get( 0 )
@@ -240,7 +241,7 @@ public class Tutorial14BindFramework
 		final Path labelsPath = Tutorial01MinimalGraph.tutorialDir.resolve( "labels.zarr" );
 		try (N5Reader n5 = IoUtils.openZarrReader( labelsPath.toString() ))
 		{
-			final GeffProperties labelProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties labelProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			final LabelBuilder builder = new LabelBuilder();
 			buildElements( builder, labelProps );
 			System.out.println( "\nlabels: " + builder.labels );
@@ -262,7 +263,7 @@ public class Tutorial14BindFramework
 		final Path spheresPath2 = Tutorial01MinimalGraph.tutorialDir.resolve( "spheres-missing.zarr" );
 		try (N5Reader n5 = IoUtils.openZarrReader( spheresPath2.toString() ))
 		{
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			try
 			{
 				buildElements( new BadBuilder(), nodeProps );

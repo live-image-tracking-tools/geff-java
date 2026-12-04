@@ -14,6 +14,7 @@ import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
@@ -60,7 +61,7 @@ public class Tutorial12VarLengthAndSuppliers
 		final Path meshesPath = Tutorial01MinimalGraph.tutorialDir.resolve( "meshes.zarr" );
 		try (N5Reader n5 = IoUtils.openZarrReader( meshesPath.toString() ))
 		{
-			final GeffProperty< FloatType > mesh = IoUtils.loadProperty( n5, "mesh_vertices", new ElementIndex(),
+			final GeffProperty< FloatType > mesh = PropertyReader.loadProperty( n5, "mesh_vertices", new ElementIndex(),
 					"nodes/props/mesh_vertices/values",
 					"nodes/props/mesh_vertices/missing",
 					"nodes/props/mesh_vertices/data" );
@@ -208,7 +209,7 @@ public class Tutorial12VarLengthAndSuppliers
 			try (N5Reader minimalN5 = IoUtils.openZarrReader( minimalPath.toString() ))
 			{
 				@SuppressWarnings( "unchecked" )
-				final GeffProperty< DoubleType > x = ( GeffProperty< DoubleType > ) IoUtils.loadProperty( minimalN5, "x", new ElementIndex(),
+				final GeffProperty< DoubleType > x = ( GeffProperty< DoubleType > ) PropertyReader.loadProperty( minimalN5, "x", new ElementIndex(),
 						"nodes/props/x/values", null, null );
 				final DoubleSupplier xSupplier = Suppliers.asDoubleSupplier( x );
 				for ( int i = 0; i < x.numElements(); ++i )
@@ -227,7 +228,7 @@ public class Tutorial12VarLengthAndSuppliers
 				final Path spheresPath = Tutorial01MinimalGraph.tutorialDir.resolve( "spheres-missing.zarr" );
 				try (N5Reader spheresN5 = IoUtils.openZarrReader( spheresPath.toString() ))
 				{
-					final GeffProperty< DoubleType > radius = IoUtils.loadProperty( spheresN5, "radius", new ElementIndex(),
+					final GeffProperty< DoubleType > radius = PropertyReader.loadProperty( spheresN5, "radius", new ElementIndex(),
 							"nodes/props/radius/values", "nodes/props/radius/missing", null );
 					final Supplier< OptionalDouble > radiusSupplier = Suppliers.asOptionalDoubleSupplier( radius );
 					for ( int i = 0; i < radius.numElements(); ++i )
@@ -287,7 +288,7 @@ public class Tutorial12VarLengthAndSuppliers
 			// property as dtype "str".
 			try (N5Reader n5r = IoUtils.openZarrReader( labelsPath.toString() ))
 			{
-				final GeffProperties labelProps = IoUtils.loadProperties( n5r, ElementType.NODE );
+				final GeffProperties labelProps = PropertyReader.loadProperties( n5r, ElementType.NODE );
 				final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) labelProps.property( "label" );
 				System.out.println( "\nlabel = " + label );
 				// prints:

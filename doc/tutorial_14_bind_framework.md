@@ -30,7 +30,7 @@ public static class CellBuilder
     }
 }
 
-GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 CellBuilder builder = new CellBuilder();
 buildElements( builder, nodeProps );
 // prints:
@@ -115,7 +115,7 @@ public static class TimestepBuilder
     }
 }
 
-GeffProperties coreProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+GeffProperties coreProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 TimestepBuilder builder = new TimestepBuilder();
 buildElements( builder, coreProps );
 System.out.println( "built " + builder.cells.size() + " cells; first: " + builder.cells.get( 0 )

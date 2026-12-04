@@ -74,13 +74,13 @@ public class RoundTrip
 			// Read nodes and edges as generic GeffProperties.
 			final N5Reader n5 = IoUtils.openZarrReader( inputPath );
 			System.out.println( "Reading nodes..." );
-			final GeffProperties nodes = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodes = PropertyReader.loadProperties( n5, ElementType.NODE );
 			System.out.println( "  Read " + nodes.numElements() + " nodes" );
 			final GeffProperties edges;
 			if ( n5.exists( "edges/ids" ) )
 			{
 				System.out.println( "Reading edges..." );
-				edges = IoUtils.loadProperties( n5, ElementType.EDGE );
+				edges = PropertyReader.loadProperties( n5, ElementType.EDGE );
 				System.out.println( "  Read " + edges.numElements() + " edges" );
 			}
 			else

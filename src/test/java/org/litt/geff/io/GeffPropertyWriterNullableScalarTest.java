@@ -57,7 +57,7 @@ public class GeffPropertyWriterNullableScalarTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			assertTrue( props.property( "radius" ).isOptional(), "radius must be optional" );
 			assertTrue( props.property( "count" ).isOptional(), "count must be optional" );
 
@@ -83,7 +83,7 @@ public class GeffPropertyWriterNullableScalarTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			assertFalse( props.property( "radius" ).isOptional(), "all-present property must not be optional" );
 			assertFalse( props.property( "count" ).isOptional(), "all-present property must not be optional" );
 		}

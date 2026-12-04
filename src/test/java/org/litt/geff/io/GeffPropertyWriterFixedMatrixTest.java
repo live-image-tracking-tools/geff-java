@@ -55,7 +55,7 @@ public class GeffPropertyWriterFixedMatrixTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< DoubleType > covariance = ( GeffProperty< DoubleType > ) ( GeffProperty< ? > ) props.property( "covariance3d" );
 			assertEquals( 2, covariance.numDimensions(), "the per-element value is a matrix" );
@@ -82,7 +82,7 @@ public class GeffPropertyWriterFixedMatrixTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< DoubleType > covariance = ( GeffProperty< DoubleType > ) ( GeffProperty< ? > ) props.property( "covariance3d" );
 			assertTrue( covariance.isOptional(), "a null entry makes the property optional" );

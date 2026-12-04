@@ -14,6 +14,7 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -125,7 +126,7 @@ public class Tutorial07PropertyMetadata
 
 			// The values themselves are read as in step 1; nothing changed
 			// for them. Let's just verify the area of the first cell.
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			nodeProps.elementIndex().set( 0 );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< DoubleType > area = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "area" );
