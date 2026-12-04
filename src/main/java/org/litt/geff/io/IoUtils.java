@@ -736,6 +736,9 @@ public class IoUtils
 		{
 			if ( property.isVarlength() )
 				throw new IllegalArgumentException( "String properties are never var-length." );
+			if ( !( property instanceof StringProperty ) )
+				throw new IllegalArgumentException( "String properties must be StringProperty instances to be written, got "
+						+ property.getClass().getSimpleName() + ". Renamed, converted or wrapped string properties are not supported for writing." );
 			if ( !( n5 instanceof ZarrV3KeyValueWriter ) )
 				throw new IllegalArgumentException( "String datasets can only be written to Zarr v3 containers." );
 			writeV3StringDataset( ( ZarrV3KeyValueWriter ) n5, valuesPath, ( StringProperty ) property );
