@@ -12,8 +12,8 @@ import net.imglib2.type.logic.BitType;
 /**
  * A string property, stored on disk as a Zarr array with the {@code string}
  * data type and the {@code vlen-utf8} codec, as the GEFF specification
- * prescribes (see {@code IoUtils.writeV3StringDataset} and {@code
- * IoUtils.loadStringProperty}). In memory, the values are kept in a plain
+ * prescribes (see {@code ZarrV3Bridge.writeV3StringDataset} and {@code
+ * ZarrV3Bridge.loadStringProperty}). In memory, the values are kept in a plain
  * {@code String[]} indexed by the element index.
  * <p>
  * This is the write-side and read-side representation for the
@@ -42,7 +42,7 @@ public class StringProperty implements GeffProperty< String >
 
 	/**
 	 * Creates a string property from decoded values. Used on the read side
-	 * ({@code IoUtils.loadStringProperty}); {@code missing} is {@code null}
+	 * ({@code ZarrV3Bridge.loadStringProperty}); {@code missing} is {@code null}
 	 * for a non-optional property, and a {@code numElements}-sized 1D mask
 	 * otherwise, with {@code true} meaning missing, as everywhere.
 	 */
