@@ -99,10 +99,10 @@ import net.imglib2.view.Views;
  *     new GeffPropertyWriter<>(nodes, NODE)
  *             .id(Node::id, "<u8")
  *             .add("x", Node::x)                            // scalar
- *             .add("y", Node::y)                            // scalar, optional (null = missing)
+ *             .add("y", Node::y)                            // scalar, optional (Double, null = missing)
  *             .add("doublePos", Node::doublePos, 2)         // fixed-length (2)
  *             .add("floatPos", Node::floatPos)              // var-length
- *             .add("name", Node::toString)                  // converted to var-length uint8
+ *             .add("name", Node::toString)                  // string
  *             .write(n5);
  * }
  * }</pre>
@@ -135,8 +135,10 @@ import net.imglib2.view.Views;
  *     dataset. This covers boxed scalar accessors ({@code Double},
  *     {@code Integer}, ...), array accessors ({@code double[]}, ...), and the
  *     {@code Maybe}-returning accessors for strings;</li>
- * <li>an accessor returning {@code String} is encoded as UTF-8 and stored as a
- *     var-length {@code uint8} property.</li>
+ * <li>an accessor returning {@code String} is stored as a Zarr string
+ *     dataset ({@code data_type: "string"} with the {@code vlen-utf8}
+ *     codec), as the GEFF specification prescribes; an optional
+ *     {@code Maybe}-returning accessor adds a {@code missing} dataset.</li>
  * </ul>
  * The Java return type also picks the imglib2 type of the column, and with it
  * the default Zarr dtype ({@code double} to {@code <f8}, {@code long} to
