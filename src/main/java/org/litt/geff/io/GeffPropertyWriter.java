@@ -828,9 +828,10 @@ public class GeffPropertyWriter<O> {
         // String properties carry their mask outside the imglib2 machinery.
         if (prop instanceof StringProperty) {
             final StringProperty stringProperty = (StringProperty) prop;
-            if (anyMissing(stringProperty.getMissingRAI()))
-                return prop;
-            return stringProperty.withoutMissing();
+            final RandomAccessibleInterval<BitType> mask = stringProperty.getMissingRAI();
+            if (mask == null || !anyMissing(mask))
+                return stringProperty.withoutMissing();
+            return prop;
         }
         if (!(prop instanceof ImgBacked))
             return prop;
