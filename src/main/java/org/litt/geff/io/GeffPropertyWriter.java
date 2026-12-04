@@ -20,7 +20,7 @@ import org.janelia.saalfeldlab.n5.zarr.DType;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
-import org.litt.geff.io.IoUtils.DatasetPaths;
+import org.litt.geff.io.PropertyWriter.DatasetPaths;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FixedLengthProperty;
@@ -720,11 +720,11 @@ public class GeffPropertyWriter<O> {
             GeffValidator.validateMesh(meshMetadata, 3, new GeffProperties(elementType, id, props)).throwIfInvalid();
 
         final Compression compression = optionalCompression != null ? optionalCompression : new RawCompression();
-        IoUtils.writeProperty(n5, Cast.unchecked(id), DatasetPaths.ofId(elementType, geffGroup), idDType, compression, chunkSize);
+        PropertyWriter.writeProperty(n5, Cast.unchecked(id), DatasetPaths.ofId(elementType, geffGroup), idDType, compression, chunkSize);
         for (int i = 0; i < props.size(); i++) {
             final GeffProperty<?> prop = props.get(i);
             final DType dType = propsDTypes.get(i);
-            IoUtils.writeProperty(n5, Cast.unchecked(prop), DatasetPaths.ofProperty(prop, elementType, geffGroup), dType, compression, chunkSize);
+            PropertyWriter.writeProperty(n5, Cast.unchecked(prop), DatasetPaths.ofProperty(prop, elementType, geffGroup), dType, compression, chunkSize);
         }
     }
 
