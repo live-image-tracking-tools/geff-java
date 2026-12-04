@@ -26,13 +26,12 @@ import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes;
-import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.Suppliers;
-import org.litt.geff.validate.GeffValidationException;
 import org.litt.geff.validate.GeffValidator;
 
 /**

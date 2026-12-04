@@ -10,7 +10,6 @@ import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FixedLengthProperty;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
-import org.litt.geff.props.Maybe.MaybeDouble;
 import org.litt.geff.props.Maybe.MaybeDoubleArray;
 import org.litt.geff.props.Suppliers;
 

@@ -1,7 +1,6 @@
 package org.litt.geff.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -19,12 +18,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
-import org.litt.geff.props.GeffProperties;
-import org.litt.geff.props.GeffProperty;
 
 import net.imglib2.RandomAccessibleInterval;
 import net.imglib2.type.numeric.integer.LongType;
-import net.imglib2.type.numeric.real.DoubleType;
 
 /**
  * Test that a property can be written with a DType different from its

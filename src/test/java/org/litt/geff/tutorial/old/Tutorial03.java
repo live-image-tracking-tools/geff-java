@@ -10,7 +10,6 @@ import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
 import org.litt.geff.bind.Construction.FromId;
 import org.litt.geff.bind.Construction.FromProperty;
 import org.litt.geff.bind.Construction.NodeConstructor;
-import org.litt.geff.io.IoUtils;
 import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
