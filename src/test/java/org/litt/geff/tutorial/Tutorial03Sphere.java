@@ -11,6 +11,7 @@ import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 
@@ -88,7 +89,7 @@ public class Tutorial03Sphere
 			System.out.println( "GEFF version: " + readMetadata.getGeffVersion() );
 			System.out.println( "Directed graph? " + readMetadata.isDirected() );
 
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			System.out.println( "Node properties (id excluded): " + nodeProps.properties().keySet() );
 
 			// Do we have a sphere shape for nodes?

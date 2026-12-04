@@ -118,7 +118,7 @@ Property manifest:
 The manifest metadata changes how a consumer *interprets* them, not how they are stored:
 
 ```java
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 nodeProps.elementIndex().set( 0 );
 final GeffProperty< DoubleType > area =
         ( GeffProperty< DoubleType > ) nodeProps.properties().get( "area" );

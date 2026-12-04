@@ -13,6 +13,7 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -146,7 +147,7 @@ public class Tutorial08Meshes
 			System.out.println( " - triangle normals property: " + readMesh.getTriangleNormals() );
 			System.out.println( " - vertex axes: " + readMesh.getVertexAxes() );
 
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< FloatType > verts = ( GeffProperty< FloatType > ) nodeProps.properties().get( readMesh.getVertices() );
 			@SuppressWarnings( "unchecked" )

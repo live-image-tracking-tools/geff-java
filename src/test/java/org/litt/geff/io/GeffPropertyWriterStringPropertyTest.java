@@ -70,7 +70,7 @@ public class GeffPropertyWriterStringPropertyTest
 		// The values round-trip as strings.
 		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) props.property( "label" );
 			assertFalse( label.isOptional() );
@@ -111,7 +111,7 @@ public class GeffPropertyWriterStringPropertyTest
 
 		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) props.property( "label" );
 			assertTrue( label.isOptional() );
@@ -160,7 +160,7 @@ public class GeffPropertyWriterStringPropertyTest
 
 		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) props.property( "label" );
 			assertFalse( label.isOptional(), "an all-present property must not be optional" );

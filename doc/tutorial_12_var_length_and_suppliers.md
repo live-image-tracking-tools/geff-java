@@ -9,7 +9,7 @@ The full source is `Tutorial12VarLengthAndSuppliers`. We read the meshes of step
 We load manually once more. For the same reason as in step 11, to see what a property *is*; a true reader loads all properties of an element type in one call (step 13). The mesh vertices of step 8 are var-length, so `loadProperty` takes **three** array paths this time:
 
 ```java
-GeffProperty< FloatType > mesh = IoUtils.loadProperty( n5, "mesh_vertices", new ElementIndex(),
+GeffProperty< FloatType > mesh = PropertyReader.loadProperty( n5, "mesh_vertices", new ElementIndex(),
         "nodes/props/mesh_vertices/values",
         "nodes/props/mesh_vertices/missing",
         "nodes/props/mesh_vertices/data" );
@@ -143,7 +143,7 @@ The write path is unchanged from the earlier steps: the metadata manifest report
 ```java
 try (N5Reader n5r = IoUtils.openZarrReader( labelsPath.toString() ))
 {
-    GeffProperties labelProps = IoUtils.loadProperties( n5r, ElementType.NODE );
+    GeffProperties labelProps = PropertyReader.loadProperties( n5r, ElementType.NODE );
     GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) labelProps.property( "label" );
     System.out.println( label );
     // prints:

@@ -18,7 +18,7 @@ String valuesPath = "nodes/props/x/values"; // the Zarr array for "values"
 String missingPath = null;                  // no "missing" array: the property is not optional
 String dataPath = null;                     // no "data" array: the property is fixed-length
 
-GeffProperty< ? > property = IoUtils.loadProperty( n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath );
+GeffProperty< ? > property = PropertyReader.loadProperty( n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath );
 System.out.println( "property = " + property );
 // prints:
 //   property = GeffProperty<DoubleType>{identifier="x", scalar}
@@ -102,7 +102,7 @@ There are convenience shortcuts that avoid going through `values()` and `randomA
 Let's read the spheres of step 4, in which the `radius` property is **optional**: some nodes have no radius measured, and the write side recorded them as missing. The property's `missing` array flags them:
 
 ```java
-GeffProperty< DoubleType > radius = IoUtils.loadProperty( spheresN5, "radius", new ElementIndex(),
+GeffProperty< DoubleType > radius = PropertyReader.loadProperty( spheresN5, "radius", new ElementIndex(),
         "nodes/props/radius/values", "nodes/props/radius/missing", null );
 System.out.println( "radius = " + radius );
 // prints:

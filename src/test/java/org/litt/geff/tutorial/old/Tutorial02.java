@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.GeffProperty;
 import org.litt.geff.props.Maybe.MaybeByteArray;
@@ -28,7 +29,7 @@ public class Tutorial02 {
         final String missingPath = "nodes/props/name/missing"; // Zarr array for "values"
         final String dataPath = "nodes/props/name/data"; // Zarr array for "data"
 
-        final GeffProperty<?> property = IoUtils.loadProperty(n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath);
+        final GeffProperty<?> property = PropertyReader.loadProperty(n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath);
         System.out.println("property = " + property);
         // prints:
         //   property = GeffProperty<UnsignedByteType>{identifier="name", varlength[1], optional}

@@ -57,7 +57,7 @@ public class GeffPropertyWriterEmptyVarLengthTest
 		assertEquals( "1.3", read.getGeffVersion() );
 
 		// The values must round-trip as empty strings.
-		final GeffProperties readProps = IoUtils.loadProperties( IoUtils.openZarrReader( geffPath ), ElementType.NODE );
+		final GeffProperties readProps = PropertyReader.loadProperties( IoUtils.openZarrReader( geffPath ), ElementType.NODE );
 		final Supplier< MaybeString > supplier = Suppliers.asMaybeStringSupplier( readProps.property( "name" ) );
 		for ( int i = 0; i < names.size(); i++ )
 		{

@@ -129,7 +129,7 @@ System.out.println( " - vertex normals property: " + readMesh.getVertexNormals()
 System.out.println( " - triangle normals property: " + readMesh.getTriangleNormals() );
 System.out.println( " - vertex axes: " + readMesh.getVertexAxes() );
 
-GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 GeffProperty< FloatType > verts =
         ( GeffProperty< FloatType > ) nodeProps.properties().get( readMesh.getVertices() );
 GeffProperty< LongType > tris =

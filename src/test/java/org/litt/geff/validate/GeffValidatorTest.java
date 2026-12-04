@@ -22,6 +22,7 @@ import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.FixedLengthProperty;
@@ -182,7 +183,7 @@ public class GeffValidatorTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			return new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			return new Loaded( GeffMetadata.readFromZarr( path ), PropertyReader.loadProperties( n5, ElementType.NODE ) );
 		}
 	}
 
@@ -410,7 +411,7 @@ public class GeffValidatorTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			return new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			return new Loaded( GeffMetadata.readFromZarr( path ), PropertyReader.loadProperties( n5, ElementType.NODE ) );
 		}
 	}
 
@@ -461,7 +462,7 @@ public class GeffValidatorTest
 		GeffMetadata.writeToZarr( metadata, path );
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final Loaded loaded = new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			final Loaded loaded = new Loaded( GeffMetadata.readFromZarr( path ), PropertyReader.loadProperties( n5, ElementType.NODE ) );
 			assertHasError( GeffValidator.validate( loaded.metadata(), loaded.properties() ), "sphere", "scalar" );
 		}
 	}
@@ -512,7 +513,7 @@ public class GeffValidatorTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			return new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			return new Loaded( GeffMetadata.readFromZarr( path ), PropertyReader.loadProperties( n5, ElementType.NODE ) );
 		}
 	}
 
@@ -644,7 +645,7 @@ public class GeffValidatorTest
 
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			return new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			return new Loaded( GeffMetadata.readFromZarr( path ), PropertyReader.loadProperties( n5, ElementType.NODE ) );
 		}
 	}
 
@@ -714,7 +715,7 @@ public class GeffValidatorTest
 		GeffMetadata.writeToZarr( metadata, path );
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final Loaded loaded = new Loaded( GeffMetadata.readFromZarr( path ), IoUtils.loadProperties( n5, ElementType.NODE ) );
+			final Loaded loaded = new Loaded( GeffMetadata.readFromZarr( path ), PropertyReader.loadProperties( n5, ElementType.NODE ) );
 			assertHasError( GeffValidator.validate( loaded.metadata(), loaded.properties() ), "polygon", "2D array" );
 		}
 	}
@@ -890,7 +891,7 @@ public class GeffValidatorTest
 		try (N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
 			final GeffMetadata read = GeffMetadata.readFromZarr( path );
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			final GeffProperty< ? > verts = props.properties().get( "mesh_vertices" );
 			assertFalse( verts.isVarlength(), "the vertices property must be loaded as fixed-length" );
 			assertEquals( 3, verts.values().dimension( 0 ), "coordinate columns in dim 0" );

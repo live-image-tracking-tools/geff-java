@@ -16,6 +16,7 @@ import org.litt.geff.RelatedObject;
 import org.litt.geff.RelatedObjects;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -271,7 +272,7 @@ public class Tutorial10Geffception
 			 * from core.geff, the bare path "tracklet.geff" resolves to
 			 * "core.geff/tracklet.geff" — directly usable by the readers.
 			 */
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< DoubleType > xProp = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "x" );
 			@SuppressWarnings( "unchecked" )
@@ -283,7 +284,7 @@ public class Tutorial10Geffception
 
 			final String trackletGroup = coreRo.resolve( "core.geff" );
 			final GeffMetadata trackletMetadataRead = GeffMetadata.readFromN5( n5, trackletGroup );
-			final GeffProperties trackletProps = IoUtils.loadProperties( n5, ElementType.NODE, trackletGroup );
+			final GeffProperties trackletProps = PropertyReader.loadProperties( n5, ElementType.NODE, trackletGroup );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< UnsignedIntType > lineageIdProp = ( GeffProperty< UnsignedIntType > ) trackletProps.properties().get( "lineage_id" );
 			@SuppressWarnings( "unchecked" )
@@ -303,7 +304,7 @@ public class Tutorial10Geffception
 			final RelatedObject trackletRo = trackletMetadataRead.getRelatedObjects().getGeffObjects().get( 0 );
 			final String lineageGroup = trackletRo.resolve( trackletGroup );
 			final GeffMetadata lineageMetadataRead = GeffMetadata.readFromN5( n5, lineageGroup );
-			final GeffProperties lineageProps = IoUtils.loadProperties( n5, ElementType.NODE, lineageGroup );
+			final GeffProperties lineageProps = PropertyReader.loadProperties( n5, ElementType.NODE, lineageGroup );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< UnsignedIntType > nTrackletsProp = ( GeffProperty< UnsignedIntType > ) lineageProps.properties().get( "n_tracklets" );
 
@@ -365,7 +366,7 @@ public class Tutorial10Geffception
 	private static int countNodes( final N5Reader n5, final String geffGroup, final ElementType type )
 			throws IOException, GeffException
 	{
-		final GeffProperties props = IoUtils.loadProperties( n5, type, geffGroup );
+		final GeffProperties props = PropertyReader.loadProperties( n5, type, geffGroup );
 		return ( int ) props.numElements();
 	}
 }
