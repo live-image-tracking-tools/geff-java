@@ -4,7 +4,7 @@ This directory holds the **geff-java tutorial series**, in two halves:
 
 - **Steps 1 to 10, the writing side.** How to save your own data model as a GEFF file, from the simplest possible graph to advanced structures such as meshes and nested geff files.
 - **Steps 11 to 14, the reading side.** How to read GEFF files back: the `GeffProperty` abstraction, the `Suppliers`, the `GeffProperties` collection, and the bind framework that constructs your objects from a file.
-- **Steps 15 and up, back to the writing side**, for the shapes the first half left out.
+- **Steps 15 and up, back to the writing side**, for the shapes the first half left out and for writing performance.
 
 Each step is a runnable class in `src/test/java/org/litt/geff/tutorial/` and a markdown file in this directory.
 
@@ -23,6 +23,7 @@ Each step is a runnable class in `src/test/java/org/litt/geff/tutorial/` and a m
 | 9 | `Tutorial09RelatedObjects` | `related-objects.zarr` | Linking the graph to its segmentation and images: `seg_id`, `related_objects`, and the path conventions. |
 | 10 | `Tutorial10Geffception` | `geffception.zarr` | Nested geff files: the tracking structure with core, tracklet and lineage graphs. |
 | 15 | `Tutorial15Ellipsoid` | `ellipsoids.zarr` (+ `ellipsoids-corrupt.zarr`) | The ellipsoid shape: a fixed-length (d, d) covariance matrix property, tagged in the metadata. Introduces `GeffValidator`: its entry points, the report it returns, and aggregated error reporting. |
+| 16 | `Tutorial16Compression` | `compressed.zarr` | Compression and chunking: the two writer knobs that control how property datasets are laid on disk (`GzipCompression`, chunk sizes), what lands on disk, and that nothing changes on the read side. |
 
 ## The reading side
 
