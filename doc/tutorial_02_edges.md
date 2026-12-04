@@ -38,7 +38,7 @@ final List< Edge > edges = List.of(
 The graph corresponding to this data looks like this:
 
 ```
-graph:						(0)   ->   (1)   ->   (2)
+graph:            (0)   ->   (1)   ->   (2)
 x:                 1.         4.         7. 
 y:                 2.         5.         8.
 weight:                 1.5        2.5
