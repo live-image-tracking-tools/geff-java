@@ -1,5 +1,7 @@
 package org.litt.geff.props;
 
+import java.util.Arrays;
+
 import net.imglib2.FinalDimensions;
 import net.imglib2.Point;
 import net.imglib2.RandomAccess;
@@ -63,7 +65,8 @@ public class StringProperty implements GeffProperty< String >
 	/**
 	 * Creates an empty writable string property for the harvest of the write
 	 * side. The values start as empty strings and are filled by
-	 * {@link #set(GeffProperty)}; the missing mask, if any, starts cleared.
+	 * {@link #set(GeffProperty)} (which rejects {@code null} values from
+	 * non-optional accessors); the missing mask, if any, starts cleared.
 	 */
 	public static StringProperty writable(
 			final String identifier,
@@ -71,9 +74,11 @@ public class StringProperty implements GeffProperty< String >
 			final boolean isOptional,
 			final ElementIndex sharedElementIndex )
 	{
+		final String[] values = new String[ ( int ) numElements ];
+		Arrays.fill( values, "" );
 		return new StringProperty(
 				identifier,
-				new String[ ( int ) numElements ],
+				values,
 				isOptional ? new ArrayImgFactory<>( new BitType() ).create( numElements ) : null,
 				sharedElementIndex );
 	}
@@ -133,7 +138,11 @@ public class StringProperty implements GeffProperty< String >
 				return;
 		}
 
-		values[ ( int ) elementIndex.slicePos[ 0 ] ] = property.getAt();
+		final String value = property.getAt();
+		if ( value == null )
+			throw new IllegalArgumentException( "The string property " + identifier + " received null for element "
+					+ elementIndex.get() + " from a non-optional accessor: declare the accessor as optional (MaybeString) to represent missing values." );
+		values[ ( int ) elementIndex.slicePos[ 0 ] ] = value;
 	}
 
 	@Override
