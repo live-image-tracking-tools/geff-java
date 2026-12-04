@@ -6,10 +6,9 @@ import java.util.Set;
 
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.litt.geff.GeffAxis;
+import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
-import org.litt.geff.GeffException;
-import org.litt.geff.io.IoUtils;
 import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
@@ -384,7 +383,7 @@ public final class GeffValidator
 			}
 
 			// Symmetric: a[j][i] == a[i][j] for all j > i.
-			final double[][] m = new double[ ( int ) d ][ ( int ) d ];
+			final double[][] m = new double[ d ][ d ];
 			for ( int r = 0; r < d; r++ )
 				for ( int c = 0; c < d; c++ )
 					m[ r ][ c ] = realAt( values, r, c ).getRealDouble();

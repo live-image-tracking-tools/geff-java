@@ -5,7 +5,6 @@ import java.util.function.Supplier;
 
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
-import org.litt.geff.io.IoUtils;
 import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.GeffProperty;

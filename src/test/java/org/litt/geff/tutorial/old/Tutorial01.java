@@ -1,16 +1,16 @@
 package org.litt.geff.tutorial.old;
 
-import net.imglib2.type.numeric.real.DoubleType;
-import net.imglib2.type.numeric.real.FloatType;
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
-import org.litt.geff.io.IoUtils;
 import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.GeffProperty;
 
+import net.imglib2.type.numeric.real.DoubleType;
+import net.imglib2.type.numeric.real.FloatType;
+
 public class Tutorial01 {
-    public static void main(String[] args) {
+    public static void main(final String[] args) {
 
         // The central abstraction is GeffProperty<T> (interface).
         //
@@ -89,7 +89,7 @@ public class Tutorial01 {
         // values() will change accordingly.
         for (int i = 0; i < 3; ++i) {
             x.elementIndex().set(i);
-            DoubleType value = x.values().randomAccess().get();
+            final DoubleType value = x.values().randomAccess().get();
             System.out.println(i + ": value = " + value.get());
         }
         // prints
@@ -111,6 +111,7 @@ public class Tutorial01 {
         // changing the property identifier or type.
         // Here we turn the DoubleType "x" property into FloatType:
         @SuppressWarnings( "unused" )
+		final
 		GeffProperty<FloatType> fx = x.convert(FloatType::new);
         // When using the annotation-based constructor parameters, this happens
         // automatically under the hood.

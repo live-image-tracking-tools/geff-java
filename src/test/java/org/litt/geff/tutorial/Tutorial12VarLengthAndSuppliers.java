@@ -23,7 +23,6 @@ import org.litt.geff.props.Maybe.MaybeFloatArray;
 import org.litt.geff.props.Maybe.MaybeString;
 import org.litt.geff.props.Suppliers;
 
-import net.imglib2.type.numeric.integer.UnsignedByteType;
 import net.imglib2.type.numeric.real.DoubleType;
 import net.imglib2.type.numeric.real.FloatType;
 
@@ -289,7 +288,7 @@ public class Tutorial12VarLengthAndSuppliers
 			try (N5Reader n5r = IoUtils.openZarrReader( labelsPath.toString() ))
 			{
 				final GeffProperties labelProps = PropertyReader.loadProperties( n5r, ElementType.NODE );
-				final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) labelProps.property( "label" );
+				final GeffProperty< String > label = labelProps.property( "label" );
 				System.out.println( "\nlabel = " + label );
 				// prints:
 				// label = GeffProperty<String>{identifier="label", scalar}
