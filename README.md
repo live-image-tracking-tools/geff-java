@@ -36,14 +36,17 @@ The central abstraction: one node or edge property, exposed lazily as an imglib2
 ### GeffProperties
 A collection of `GeffProperty` of one element type (nodes or edges), plus the mandatory `id` property:
 - Generic read/modify/write access to arbitrary properties, without imposing an application-specific data model
-- Used both by `IoUtils` for generic file I/O and by the binding framework as the source for constructor parameters
+- Used both by the file-level readers and writers (`PropertyReader`, `PropertyWriter`) and by the binding framework as the source for constructor parameters
 
 ### IoUtils
-Reading and writing property data:
-- `loadProperties(n5, elementType)` – read all properties of a GEFF group into a `GeffProperties`
-- `writeProperties(n5, properties, compression, chunkSize, geffGroup)` – write a `GeffProperties` back
+Opening and creating Zarr containers (see also the bridge section below):
+- `openZarrReader(path)` / `createZarrWriter(path)` – the GEFF-tested way to open and create Zarr files
+
+### PropertyReader and PropertyWriter
+Reading and writing property data (the counterpart classes of the generic file I/O):
+- `PropertyReader.loadProperties(n5, elementType)` – read all properties of a GEFF group into a `GeffProperties`
+- `PropertyWriter.writeProperties(n5, properties, compression, chunkSize, geffGroup)` – write a `GeffProperties` back
 - `loadProperty` / `writeProperty` for single properties, with explicit paths
-- Chunk sizes targeting ~8 MiB per chunk (power-of-two on the first dimension)
 
 ### GeffPropertyWriter
 Fluent writer that harvests property values from arbitrary application objects (`<O>`):
@@ -111,7 +114,8 @@ import org.janelia.saalfeldlab.n5.N5Writer;
 import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
 import org.janelia.saalfeldlab.n5.zarr.N5ZarrWriter;
 import org.litt.geff.GeffMetadata;
-import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
+import org.litt.geff.io.PropertyWriter;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -124,8 +128,8 @@ final N5Reader n5 = new N5ZarrReader("input.zarr");
 final GeffMetadata metadata = GeffMetadata.readFromN5(n5, "/");
 
 // All node properties, read lazily as imglib2-backed GeffProperty.
-final GeffProperties nodes = IoUtils.loadProperties(n5, ElementType.NODE);
-final GeffProperties edges = IoUtils.loadProperties(n5, ElementType.EDGE);
+final GeffProperties nodes = PropertyReader.loadProperties(n5, ElementType.NODE);
+final GeffProperties edges = PropertyReader.loadProperties(n5, ElementType.EDGE);
 
 // Inspect the "x" property: it is a scalar DoubleType property, with one
 // value per node.
@@ -143,8 +147,8 @@ for (int i = 0; i < 3; i++) {
 
 // Write the properties to a new file...
 try (final N5Writer out = new N5ZarrWriter("output.zarr")) {
-    IoUtils.writeProperties(out, nodes, null, 0, null);
-    IoUtils.writeProperties(out, edges, null, 0, null);
+    PropertyWriter.writeProperties(out, nodes, null, 0, null);
+    PropertyWriter.writeProperties(out, edges, null, 0, null);
 }
 // ... and the metadata last.
 GeffMetadata.writeToZarr(metadata, "output.zarr");
