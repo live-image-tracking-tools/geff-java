@@ -458,9 +458,21 @@ public class IoUtils
 					+ "Datasets written by other implementations (e.g. geff-python, which compresses with zstd and shards) "
 					+ "cannot be read yet." );
 
-		final long n = json.getAsJsonArray( "shape" ).get( 0 ).getAsLong();
-		final long chunkSize = json.getAsJsonObject( "chunk_grid" ).getAsJsonObject( "configuration" )
-				.getAsJsonArray( "chunk_shape" ).get( 0 ).getAsLong();
+		final long n;
+		final long chunkSize;
+		try
+		{
+			n = json.getAsJsonArray( "shape" ).get( 0 ).getAsLong();
+			chunkSize = json.getAsJsonObject( "chunk_grid" ).getAsJsonObject( "configuration" )
+					.getAsJsonArray( "chunk_shape" ).get( 0 ).getAsLong();
+		}
+		catch ( final Exception e )
+		{
+			throw new GeffException( "The string dataset " + valuesPath + " has a malformed zarr.json: cannot read its shape and chunk shape (" + e.getMessage() + ")." );
+		}
+		if ( n < 0 || chunkSize <= 0 )
+			throw new GeffException( "The string dataset " + valuesPath + " has a malformed zarr.json: shape " + n
+					+ " must be non-negative and the chunk shape " + chunkSize + " must be positive." );
 
 		// Decode the chunks: "c/0", "c/1", ... Each chunk holds up to
 		// chunkSize elements; the last one may hold fewer.
@@ -477,7 +489,14 @@ public class IoUtils
 			{
 				throw new GeffException( "Cannot read the chunk " + c + " of the string dataset " + valuesPath + ": " + e.getMessage() );
 			}
-			decodeVlenUtf8( chunk, c * chunkSize, values );
+			try
+			{
+				decodeVlenUtf8( chunk, c * chunkSize, values );
+			}
+			catch ( final RuntimeException e )
+			{
+				throw new GeffException( "The chunk " + c + " of the string dataset " + valuesPath + " is corrupt or does not follow the vlen-utf8 layout: " + e.getMessage() );
+			}
 		}
 
 		// The missing mask, read as everywhere else (a v3 bool array,
@@ -508,6 +527,9 @@ public class IoUtils
 	{
 		final ByteBuffer buffer = ByteBuffer.wrap( chunk ).order( ByteOrder.LITTLE_ENDIAN );
 		final int count = buffer.getInt();
+		if ( count < 0 || first + count > values.length )
+			throw new IllegalArgumentException( "the element count " + count + " is out of range for the values array of length "
+					+ values.length + " at first index " + first );
 		for ( int i = 0; i < count; i++ )
 		{
 			final int len = buffer.getInt();
