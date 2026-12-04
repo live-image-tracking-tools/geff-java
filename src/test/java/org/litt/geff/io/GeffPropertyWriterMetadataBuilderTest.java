@@ -86,7 +86,7 @@ public class GeffPropertyWriterMetadataBuilderTest
 		assertTrue( metadata.isDirected() );
 
 		// Manifest: identifiers, effective dtypes, var-length flags. The
-		// string property is reported as var-length uint8, matching what the
+		// string property is reported as a string ("str"), matching what the
 		// writer stores, and the mesh properties are in the manifest.
 		final Map< String, PropMetadata > manifest = metadata.getNodePropsMetadata();
 		assertEquals(
@@ -94,7 +94,7 @@ public class GeffPropertyWriterMetadataBuilderTest
 				List.copyOf( manifest.keySet() ), "manifest order follows registration order" );
 		assertEquals( new PropMetadata( "x", "float64", false, null, null, null ), manifest.get( "x" ) );
 		assertEquals( new PropMetadata( "y", "float64", false, null, null, null ), manifest.get( "y" ) );
-		assertEquals( new PropMetadata( "name", "uint8", true, null, null, null ), manifest.get( "name" ) );
+		assertEquals( new PropMetadata( "name", "str", false, null, null, null ), manifest.get( "name" ) );
 		assertEquals( new PropMetadata( "polygon", "float64", true, null, null, null ), manifest.get( "polygon" ) );
 		assertEquals( new PropMetadata( "mesh_vertices", "float32", true, null, null, null ), manifest.get( "mesh_vertices" ) );
 		assertEquals( new PropMetadata( "mesh_triangles", "int64", true, null, null, null ), manifest.get( "mesh_triangles" ) );
@@ -143,7 +143,7 @@ public class GeffPropertyWriterMetadataBuilderTest
 		GeffMetadata.writeToZarr( metadata2, dir.resolve( "axes.geff" ).toString() );
 		try (final N5Reader n5 = IoUtils.openZarrReader( dir.resolve( "axes.geff" ).toString() ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			// The mesh-only validator reports rather than throws.
 			assertFalse( GeffValidator.validateMesh( metadata2, props ).isValid() );
 		}
@@ -161,7 +161,7 @@ public class GeffPropertyWriterMetadataBuilderTest
 		GeffMetadata.writeToZarr( metadata, dir.resolve( "axes.geff" ).toString() );
 		try (final N5Reader n5 = IoUtils.openZarrReader( dir.resolve( "axes.geff" ).toString() ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			assertDoesNotThrow( () -> GeffValidator.validateMesh( metadata, props ) );
 		}
 	}
@@ -241,7 +241,7 @@ public class GeffPropertyWriterMetadataBuilderTest
 
 		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
 		{
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.EDGE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.EDGE );
 			// The id is a fixed-length vector of 2 values per edge.
 			assertEquals( 1, props.id().numDimensions() );
 			assertEquals( 2, props.id().values().dimension( 0 ) );

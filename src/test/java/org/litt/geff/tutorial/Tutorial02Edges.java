@@ -12,6 +12,7 @@ import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -133,8 +134,8 @@ public class Tutorial02Edges
 
 			// Node and edge properties are discovered separately, from the
 			// metadata manifests.
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
-			final GeffProperties edgeProps = IoUtils.loadProperties( n5, ElementType.EDGE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
+			final GeffProperties edgeProps = PropertyReader.loadProperties( n5, ElementType.EDGE );
 			System.out.println( "Node properties (id excluded): " + nodeProps.properties().keySet() );
 			System.out.println( "Edge properties (id excluded): " + edgeProps.properties().keySet() );
 

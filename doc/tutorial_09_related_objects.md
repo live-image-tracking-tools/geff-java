@@ -100,7 +100,7 @@ System.out.println( "The segmentation resolves to: " + labelsRo.resolve( null ) 
 And the `seg_id` property is read as any other property, now carrying its meaning:
 
 ```java
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 // ... x, y, t fetched as in step 6 ...
 final GeffProperty< UnsignedIntType > segIdProp =
         ( GeffProperty< UnsignedIntType > ) nodeProps.properties().get( "seg_id" );

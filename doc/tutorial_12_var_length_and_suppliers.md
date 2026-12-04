@@ -9,7 +9,7 @@ The full source is `Tutorial12VarLengthAndSuppliers`. We read the meshes of step
 We load manually once more. For the same reason as in step 11, to see what a property *is*; a true reader loads all properties of an element type in one call (step 13). The mesh vertices of step 8 are var-length, so `loadProperty` takes **three** array paths this time:
 
 ```java
-GeffProperty< FloatType > mesh = IoUtils.loadProperty( n5, "mesh_vertices", new ElementIndex(),
+GeffProperty< FloatType > mesh = PropertyReader.loadProperty( n5, "mesh_vertices", new ElementIndex(),
         "nodes/props/mesh_vertices/values",
         "nodes/props/mesh_vertices/missing",
         "nodes/props/mesh_vertices/data" );
@@ -123,7 +123,7 @@ A `MaybeDouble` flavor exists as well (`Maybe` is the allocation-free cousin of 
 
 ### Strings, end to end
 
-Strings are a special case: they are stored as a **var-length `uint8` property** whose values are the UTF-8 bytes of the string. The write side hides this behind a plain `ToStringFunction` accessor, and the read side exposes it through the `asMaybeStringSupplier` / `asStringSupplier` flavors. Let's write a small graph with labels, and read it back:
+Strings are a special case: the Zarr arrays of the spec are numbers, but the GEFF specification mandates string values as a Zarr **`string` dataset with the `vlen-utf8` codec** (a variable-length UTF-8 extension): a 1D array of `data_type: "string"`, one uncompressed chunk holding for each element its UTF-8 byte length and bytes. The write side hides this entirely behind a plain `ToStringFunction` accessor, and the read side exposes it through the `asMaybeStringSupplier` / `asStringSupplier` flavors. Let's write a small graph with labels, and read it back:
 
 ```java
 record Labelled( long id, String label ) {}
@@ -138,20 +138,32 @@ nodeWriter.id( Labelled::id )
         .add( "label", Labelled::label );
 ```
 
-The write path is unchanged from the earlier steps. Reading back, the property loads as a 1-dimensional var-length `uint8` property: each element holds a 1D array of bytes, the UTF-8 encoding of its string. The string supplier decodes it:
+The write path is unchanged from the earlier steps: the metadata manifest reports the property as `dtype: "str"` (not var-length). Reading back, discovery goes through the metadata and the property loads as a **string property**: a 0-dimensional `GeffProperty< String >` whose values view yields one `String` per element, decoded from the `vlen-utf8` chunks. The string supplier hands them out:
 
 ```java
-Supplier< MaybeString > labelSupplier = Suppliers.asMaybeStringSupplier( label );
-for ( int i = 0; i < label.numElements(); ++i )
+try (N5Reader n5r = IoUtils.openZarrReader( labelsPath.toString() ))
 {
-    label.elementIndex().set( i );
-    MaybeString maybe = labelSupplier.get();
-    System.out.println( i + ": label = " + maybe.get() );
+    GeffProperties labelProps = PropertyReader.loadProperties( n5r, ElementType.NODE );
+    GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) labelProps.property( "label" );
+    System.out.println( label );
+    // prints:
+    //   GeffProperty<String>{identifier="label", scalar}
+
+    Supplier< MaybeString > labelSupplier = Suppliers.asMaybeStringSupplier( label );
+    for ( int i = 0; i < label.numElements(); ++i )
+    {
+        label.elementIndex().set( i );
+        MaybeString maybe = labelSupplier.get();
+        System.out.println( i + ": label = " + maybe.get() );
+    }
+    // prints:
+    //   0: label = apical
+    //   1: label = basal
+    //   2: label = side
 }
-// prints:
-//   0: label = apical
-//   1: label = basal
-//   2: label = side
 ```
 
-The `asMaybeStringSupplier` flavor gates on the missing mask when the property is optional. Native string support (Zarr's `vlen-utf8` dtype) is planned; until then, this is how strings round-trip.
+The `asMaybeStringSupplier` flavor gates on the missing mask when the property is optional: register a `Maybe`-returning string accessor with `add( identifier, function )`, where the function returns a `MaybeString` whose `isPresent()` marks the element as present or missing. The binding framework of step 14 binds `@FromProperty` parameters of type `String` directly.
+
+One caveat: geff-java reads and writes only the plain codec chain it writes itself: a single `vlen-utf8` codec, regular chunking, no compression, no sharding. Datasets written by other implementations (geff-python compresses with zstd and shards) fail with an explanatory error.
+

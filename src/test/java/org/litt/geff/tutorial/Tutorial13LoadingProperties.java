@@ -10,6 +10,7 @@ import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.RelatedObject;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -51,7 +52,7 @@ public class Tutorial13LoadingProperties
 			 * canonical Zarr array paths, and loads one GeffProperty per
 			 * property — the "id" property included.
 			 */
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			System.out.println( "\nnodeProps = " + nodeProps );
 			// prints:
 			// nodeProps = GeffProperties{
@@ -154,7 +155,7 @@ public class Tutorial13LoadingProperties
 			 * with everything else. This is precisely what makes it usable by
 			 * the suppliers and the bind framework of step 14.
 			 */
-			final GeffProperty< ? > x2 = IoUtils.loadProperty( n5, "x2", nodeProps.elementIndex(),
+			final GeffProperty< ? > x2 = PropertyReader.loadProperty( n5, "x2", nodeProps.elementIndex(),
 					"nodes/props/x/values", null, null );
 			nodeProps.put( x2 );
 			System.out.println( "\nnodeProps.properties() = " + nodeProps.properties().keySet() );
@@ -193,7 +194,7 @@ public class Tutorial13LoadingProperties
 		try (N5Reader n5 = IoUtils.openZarrReader( geffceptionPath.toString() ))
 		{
 			// The primary graph: the cell graph of the fork (step 10).
-			final GeffProperties coreProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+			final GeffProperties coreProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 			System.out.println( "\ncore.geff: numElements = " + coreProps.numElements()
 					+ ", properties = " + coreProps.properties().keySet() );
 			// prints:
@@ -209,7 +210,7 @@ public class Tutorial13LoadingProperties
 			// prints:
 			// tracklet graph at: core.geff/tracklet.geff
 
-			final GeffProperties trackletProps = IoUtils.loadProperties( n5, ElementType.NODE, trackletGroup );
+			final GeffProperties trackletProps = PropertyReader.loadProperties( n5, ElementType.NODE, trackletGroup );
 			System.out.println( "tracklet.geff: numElements = " + trackletProps.numElements()
 					+ ", properties = " + trackletProps.properties().keySet() );
 			// prints:
@@ -220,7 +221,7 @@ public class Tutorial13LoadingProperties
 			final RelatedObject lineageRo = trackletMeta.getRelatedObjects().getGeffObjects().get( 0 );
 			final String lineageGroup = lineageRo.resolve( trackletGroup );
 			System.out.println( "lineage graph at: " + lineageGroup );
-			final GeffProperties lineageProps = IoUtils.loadProperties( n5, ElementType.NODE, lineageGroup );
+			final GeffProperties lineageProps = PropertyReader.loadProperties( n5, ElementType.NODE, lineageGroup );
 			System.out.println( "lineage.geff: numElements = " + lineageProps.numElements()
 					+ ", properties = " + lineageProps.properties().keySet() );
 			// prints:

@@ -61,6 +61,35 @@ The manifest entries in the `geff` attribute, with the fields you set and the nu
 
 Note that the unknown attribute `segmentation_method` is stored as a sibling of the known fields, exactly as a future version of the specification would store a new field.
 
+### The free-form `extra` object
+
+The manifest metadata covers one property at a time. The graph-level metadata has its own free-form hatch: the `extra` object, a dictionary of application-specific keys and values that the core specification does not reserve. It is set on the builder, with anything you like; a typical use is recording the provenance of the acquisition:
+
+```java
+final GeffMetadata metadata = writer.newMetadataBuilder()
+        .extra( Map.of(
+                "experiment", "test plate 42",
+                "microscope", "Nikon Ti2, 60x NA 1.4",
+                "acquisition_date", "2026-12-04" ) )
+        .build();
+```
+
+Anything you put there survives the round trip untouched, and consumers that do not know about it simply ignore it. It lands in the `geff` attribute as a sibling of the reserved fields:
+
+```json
+{
+  "geff_version": "1.3",
+  "directed": true,
+  "node_props_metadata": { ... },
+  "edge_props_metadata": {},
+  "extra": {
+    "experiment": "test plate 42",
+    "microscope": "Nikon Ti2, 60x NA 1.4",
+    "acquisition_date": "2026-12-04"
+  }
+}
+```
+
 ### Reading back
 
 The manifest comes back with the metadata, and the unknown attributes are routed to `getUnknownAttributes()`:
@@ -118,7 +147,7 @@ Property manifest:
 The manifest metadata changes how a consumer *interprets* them, not how they are stored:
 
 ```java
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 nodeProps.elementIndex().set( 0 );
 final GeffProperty< DoubleType > area =
         ( GeffProperty< DoubleType > ) nodeProps.properties().get( "area" );
@@ -127,5 +156,6 @@ System.out.println( "Area of the first cell: " + area.getAt().get()
 ```
 
 ```
+Extra metadata: {microscope=Nikon Ti2, 60x NA 1.4, experiment=test plate 42, acquisition_date=2026-12-04}
 Area of the first cell: 42.7 square micrometer
 ```

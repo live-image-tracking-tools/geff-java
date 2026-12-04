@@ -30,7 +30,7 @@ public static class CellBuilder
     }
 }
 
-GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 CellBuilder builder = new CellBuilder();
 buildElements( builder, nodeProps );
 // prints:
@@ -115,7 +115,7 @@ public static class TimestepBuilder
     }
 }
 
-GeffProperties coreProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+GeffProperties coreProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 TimestepBuilder builder = new TimestepBuilder();
 buildElements( builder, coreProps );
 System.out.println( "built " + builder.cells.size() + " cells; first: " + builder.cells.get( 0 )
@@ -126,7 +126,7 @@ System.out.println( "built " + builder.cells.size() + " cells; first: " + builde
 
 ### Strings
 
-The labels of step 12 are var-length `uint8` properties. Declaring the parameter as `String` makes the framework convert through the UTF-8 decoding of the stopgap, exactly like the string supplier of step 12:
+The labels of step 12 are string properties (the spec-compliant Zarr `string` datasets). Declaring the parameter as `String` makes the framework bind through the string supplier, exactly like the `asMaybeStringSupplier` flavor of step 12:
 
 ```java
 public static class LabelBuilder

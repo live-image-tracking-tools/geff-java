@@ -20,7 +20,7 @@ import org.janelia.saalfeldlab.n5.zarr.DType;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.PropMetadata;
-import org.litt.geff.io.IoUtils.DatasetPaths;
+import org.litt.geff.io.PropertyWriter.DatasetPaths;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.FixedLengthProperty;
@@ -40,6 +40,7 @@ import org.litt.geff.props.FunctionTypes.ToNullableLongFunction;
 import org.litt.geff.props.FunctionTypes.ToNullableShortFunction;
 import org.litt.geff.props.FunctionTypes.ToShortArrayFunction;
 import org.litt.geff.props.FunctionTypes.ToShortFunction;
+import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
 import org.litt.geff.props.FunctionTypes.ToStringFunction;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -47,7 +48,7 @@ import org.litt.geff.props.GeffPropertyType;
 import org.litt.geff.props.ImgBacked;
 import org.litt.geff.props.PropertyAdapter;
 import org.litt.geff.props.PropertyAdapters;
-import org.litt.geff.props.StringAsVarLengthPropertyAdapter;
+import org.litt.geff.props.StringProperty;
 import org.litt.geff.props.VarLengthData;
 import org.litt.geff.props.VarLengthDataImpl;
 import org.litt.geff.props.VarLengthWriteProperty;
@@ -98,10 +99,10 @@ import net.imglib2.view.Views;
  *     new GeffPropertyWriter<>(nodes, NODE)
  *             .id(Node::id, "<u8")
  *             .add("x", Node::x)                            // scalar
- *             .add("y", Node::y)                            // scalar, optional (null = missing)
+ *             .add("y", Node::y)                            // scalar, optional (Double, null = missing)
  *             .add("doublePos", Node::doublePos, 2)         // fixed-length (2)
  *             .add("floatPos", Node::floatPos)              // var-length
- *             .add("name", Node::toString)                  // converted to var-length uint8
+ *             .add("name", Node::toString)                  // string
  *             .write(n5);
  * }
  * }</pre>
@@ -134,8 +135,10 @@ import net.imglib2.view.Views;
  *     dataset. This covers boxed scalar accessors ({@code Double},
  *     {@code Integer}, ...), array accessors ({@code double[]}, ...), and the
  *     {@code Maybe}-returning accessors for strings;</li>
- * <li>an accessor returning {@code String} is encoded as UTF-8 and stored as a
- *     var-length {@code uint8} property.</li>
+ * <li>an accessor returning {@code String} is stored as a Zarr string
+ *     dataset ({@code data_type: "string"} with the {@code vlen-utf8}
+ *     codec), as the GEFF specification prescribes; an optional
+ *     {@code Maybe}-returning accessor adds a {@code missing} dataset.</li>
  * </ul>
  * The Java return type also picks the imglib2 type of the column, and with it
  * the default Zarr dtype ({@code double} to {@code <f8}, {@code long} to
@@ -268,7 +271,8 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableFloatFunction<O> supplier)   {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableDoubleFunction<O> supplier)  {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableBooleanFunction<O> supplier) {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToStringFunction<O> supplier)  {return add(new StringAsVarLengthPropertyAdapter<O>(PropertyAdapters.wrap(identifier, supplier)));}
+    public GeffPropertyWriter<O> add(final String identifier, final ToStringFunction<O> supplier)  {return add(PropertyAdapters.wrap(identifier, supplier));}
+    public GeffPropertyWriter<O> add(final String identifier, final ToMaybeStringFunction<O> supplier)  {return add(PropertyAdapters.wrap(identifier, supplier));}
 
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableByteFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToNullableShortFunction<O> supplier, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
@@ -298,7 +302,7 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToIntArrayFunction<O> supplier)     {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToLongArrayFunction<O> supplier)    {return add(identifier, supplier, null);}
     public GeffPropertyWriter<O> add(final String identifier, final ToFloatArrayFunction<O> supplier)   {return add(identifier, supplier, null);}
-    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier)  {return add(identifier, supplier, null);}
+    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier)  {return add(PropertyAdapters.wrap(identifier, supplier));}
     public GeffPropertyWriter<O> add(final String identifier, final ToBooleanArrayFunction<O> supplier) {return add(identifier, supplier, null);}
 
     public GeffPropertyWriter<O> add(final String identifier, final ToByteArrayFunction<O> supplier, final String typestr)    {return add(PropertyAdapters.wrap(identifier, supplier), typestr);}
@@ -346,6 +350,27 @@ public class GeffPropertyWriter<O> {
     public GeffPropertyWriter<O> add(final String identifier, final ToFloatArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)   {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr)  {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
     public GeffPropertyWriter<O> add(final String identifier, final ToBooleanArrayFunction<O> supplier, final int numDimensions, final ToLongArrayFunction<O> dims, final String typestr) {return add(PropertyAdapters.wrap(identifier, supplier, numDimensions, dims), typestr);}
+
+
+    /**
+     * Adds a fixed-length n-dimensional property: the accessor returns the
+     * flat array of one element's entry in C order (numpy: last dimension
+     * fastest), e.g. the 9 entries of a 3x3 covariance matrix, row-major, and
+     * {@code dimensions} is the per-element shape in numpy order (slowest axis
+     * first). The shape is the same for all elements. Nullable accessors: a
+     * null return value marks the element's entry as missing.
+     *
+     * @param identifier
+     *            the property identifier
+     * @param supplier
+     *            a flat array accessor, or null for a missing entry
+     * @param dimensions
+     *            the per-element shape in numpy order (slowest axis first),
+     *            e.g. {@code {3, 3}} for a covariance matrix
+     */
+    public GeffPropertyWriter<O> add(final String identifier, final ToDoubleArrayFunction<O> supplier, final long[] dimensions) {
+        return add(PropertyAdapters.wrap(identifier, supplier, dimensions));
+    }
 
 
 
@@ -526,11 +551,11 @@ public class GeffPropertyWriter<O> {
     {
         if ( a == null )
             return 0;
-        if ( a instanceof float[] f )
+        if ( a instanceof final float[] f )
             return f.length;
-        if ( a instanceof double[] d )
+        if ( a instanceof final double[] d )
             return d.length;
-        if ( a instanceof long[] l )
+        if ( a instanceof final long[] l )
             return l.length;
         return 0;
     }
@@ -607,10 +632,17 @@ public class GeffPropertyWriter<O> {
         for ( int i = 0; i < props.size(); i++ )
         {
             final GeffProperty< ? > prop = props.get( i );
-            final DType dType = propsDTypes.get( i ) != null
-                    ? propsDTypes.get( i )
-                    : IoUtils.defaultDType( Cast.unchecked( prop.type() ) );
-            manifest.put( prop.identifier(), new PropMetadata( prop.identifier(), IoUtils.specDTypeName( dType ), prop.isVarlength(), null, null, null ) );
+            final String dtype;
+            if ( prop.type() instanceof String ) // a StringProperty
+                dtype = "str";
+            else
+            {
+                final DType dType = propsDTypes.get( i ) != null
+                        ? propsDTypes.get( i )
+                        : DTypes.defaultDType( Cast.unchecked( prop.type() ) );
+                dtype = DTypes.specDTypeName( dType );
+            }
+            manifest.put( prop.identifier(), new PropMetadata( prop.identifier(), dtype, prop.isVarlength(), null, null, null ) );
         }
         if ( elementType == ElementType.EDGE )
             builder.edgeProps( manifest );
@@ -688,30 +720,51 @@ public class GeffPropertyWriter<O> {
             GeffValidator.validateMesh(meshMetadata, 3, new GeffProperties(elementType, id, props)).throwIfInvalid();
 
         final Compression compression = optionalCompression != null ? optionalCompression : new RawCompression();
-        IoUtils.writeProperty(n5, Cast.unchecked(id), DatasetPaths.ofId(elementType, geffGroup), idDType, compression, chunkSize);
+        PropertyWriter.writeProperty(n5, Cast.unchecked(id), DatasetPaths.ofId(elementType, geffGroup), idDType, compression, chunkSize);
         for (int i = 0; i < props.size(); i++) {
             final GeffProperty<?> prop = props.get(i);
             final DType dType = propsDTypes.get(i);
-            IoUtils.writeProperty(n5, Cast.unchecked(prop), DatasetPaths.ofProperty(prop, elementType, geffGroup), dType, compression, chunkSize);
+            PropertyWriter.writeProperty(n5, Cast.unchecked(prop), DatasetPaths.ofProperty(prop, elementType, geffGroup), dType, compression, chunkSize);
         }
     }
 
 
 
-    private <T extends Type<T>> GeffPropertyWriter<O> add(final PropertyAdapter<O, T> propertyAdapter) {
+    private GeffPropertyWriter<O> add(final PropertyAdapter<O, ?> propertyAdapter) {
         return add(propertyAdapter, null);
     }
 
-    private <T extends Type<T>> GeffPropertyWriter<O> add(final PropertyAdapter<O, T> propertyAdapter, final String typestr) {
+    /*
+     * Not bounded by Type<T>: string accessors carry a plain String value and
+     * are routed to a StringProperty, not to WritableProperties.createProperty.
+     */
+    private <T> GeffPropertyWriter<O> add(final PropertyAdapter<O, T> propertyAdapter, final String typestr) {
         final GeffPropertyType propertyType = propertyAdapter.propertyType();
         final String identifier = propertyAdapter.identifier();
-        final GeffProperty<T> property = WritableProperties.createProperty(identifier, propertyType, numElements, elementIndex);
+
+        // String accessors: a spec-compliant string property (see
+        // StringProperty), not an imglib2-typed one.
+        if (propertyType.type() == String.class) {
+            final StringProperty property = StringProperty.writable(identifier, numElements, propertyAdapter.isOptional(), elementIndex);
+            final PropertyAdapter<O, String> stringAdapter = Cast.unchecked(propertyAdapter);
+            setters.add(obj -> property.set(stringAdapter.adapt(obj)));
+            props.add(property);
+            propsDTypes.add(null);
+            return this;
+        }
+
+        final GeffProperty<T> property = Cast.unchecked(createTyped(identifier, propertyType));
 
         setters.add(obj -> property.set(propertyAdapter.adapt(obj)));
         props.add(property);
         propsDTypes.add(verifyDType(typestr, property));
         return this;
     }
+
+    private <T extends Type<T>> GeffProperty<T> createTyped(final String identifier, final GeffPropertyType propertyType) {
+        return WritableProperties.createProperty(identifier, propertyType, numElements, elementIndex);
+    }
+
 
     private <T extends IntegerType<T>> GeffPropertyWriter<O> id(final PropertyAdapter<O, T> propertyAdapter, final String typestr) {
         final GeffPropertyType propertyType = propertyAdapter.propertyType();
@@ -770,7 +823,16 @@ public class GeffPropertyWriter<O> {
     }
 
     private static GeffProperty<?> dropAllPresentMask(final GeffProperty<?> prop) {
-        if (!prop.isOptional() || !(prop instanceof ImgBacked))
+        if (!prop.isOptional())
+            return prop;
+        // String properties carry their mask outside the imglib2 machinery.
+        if (prop instanceof StringProperty) {
+            final StringProperty stringProperty = (StringProperty) prop;
+            if (anyMissing(stringProperty.getMissingRAI()))
+                return prop;
+            return stringProperty.withoutMissing();
+        }
+        if (!(prop instanceof ImgBacked))
             return prop;
         final RandomAccessibleInterval<? extends BooleanType<?>> mask =
                 ((ImgBacked<?>) prop).getMissingRAI();

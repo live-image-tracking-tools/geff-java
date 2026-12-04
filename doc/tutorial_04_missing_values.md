@@ -40,7 +40,7 @@ final List< Point > points = List.of(
 ```
 
 ```
-graph:						(0)      ->   (1)      ->   (2)
+graph:            (0)      ->   (1)      ->   (2)
 position:         (1, 2, 3)     (4, 5, 6)     (7, 8, 9)
 radius:           0.5           ø             0.7
 ```
@@ -78,7 +78,7 @@ try (N5Writer n5 = IoUtils.createZarrWriter( path.toString() ))
 Reading works the same way as before, with two additions: the property reports that it is optional, and the values are read through a *Maybe supplier*, whose `isPresent()` tells whether the current element has a value:
 
 ```java
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 
 @SuppressWarnings( "unchecked" )
 final GeffProperty< DoubleType > radiusProp = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "radius" );

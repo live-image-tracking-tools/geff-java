@@ -118,7 +118,7 @@ public class VarLengthNdTest
 
 		final N5Reader n5 = IoUtils.openZarrReader( path );
 		final ElementIndex index = new ElementIndex();
-		final GeffProperty< DoubleType > polygon = IoUtils.loadVarLengthProperty( n5, "polygon", index,
+		final GeffProperty< DoubleType > polygon = PropertyReader.loadVarLengthProperty( n5, "polygon", index,
 				"nodes/props/polygon/values", null, "nodes/props/polygon/data" );
 		final Supplier< double[] > supplier = Suppliers.asDoubleArraySupplier( polygon );
 		for ( int i = 0; i < POLY.length; i++ )
@@ -140,7 +140,7 @@ public class VarLengthNdTest
 
 		final N5Reader n5 = IoUtils.openZarrReader( path );
 		final ElementIndex index = new ElementIndex();
-		final GeffProperty< DoubleType > polygon = IoUtils.loadVarLengthProperty( n5, "polygon", index,
+		final GeffProperty< DoubleType > polygon = PropertyReader.loadVarLengthProperty( n5, "polygon", index,
 				"nodes/props/polygon/values", null, "nodes/props/polygon/data" );
 
 		for ( int i = 0; i < POLY.length; i++ )
@@ -174,7 +174,7 @@ public class VarLengthNdTest
 
 		final N5Reader n5 = IoUtils.openZarrReader( path );
 		final ElementIndex index = new ElementIndex();
-		final GeffProperty< DoubleType > polygon = IoUtils.loadVarLengthProperty( n5, "polygon", index,
+		final GeffProperty< DoubleType > polygon = PropertyReader.loadVarLengthProperty( n5, "polygon", index,
 				"nodes/props/polygon/values", "nodes/props/polygon/missing", "nodes/props/polygon/data" );
 		final Supplier< MaybeDoubleArray > supplier = Suppliers.asMaybeDoubleArraySupplier( polygon );
 
@@ -203,7 +203,7 @@ public class VarLengthNdTest
 			// The mask is dropped: the property is written as plain.
 			assertFalse( n5.exists( "nodes/props/polygon/missing" ) );
 			final ElementIndex index = new ElementIndex();
-			final GeffProperty< DoubleType > polygon = IoUtils.loadVarLengthProperty( n5, "polygon", index,
+			final GeffProperty< DoubleType > polygon = PropertyReader.loadVarLengthProperty( n5, "polygon", index,
 					"nodes/props/polygon/values", null, "nodes/props/polygon/data" );
 			assertFalse( polygon.isOptional() );
 		}
@@ -247,7 +247,7 @@ public class VarLengthNdTest
 				.createGeffProperties();
 		try (final N5Writer n5 = IoUtils.createZarrWriter( path ))
 		{
-			IoUtils.writeProperties( n5, props, null, 0, null );
+			PropertyWriter.writeProperties( n5, props, null, 0, null );
 		}
 	}
 

@@ -11,6 +11,7 @@ import org.litt.geff.bind.Construction.FromId;
 import org.litt.geff.bind.Construction.FromProperty;
 import org.litt.geff.bind.Construction.NodeConstructor;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -26,7 +27,7 @@ public class Tutorial03 {
         // Instead, you can open all node or edge properties in a geff dataset as follows:
         final String path = "cross-language-tests/data/basic_2d_original.zarr";
         final N5Reader n5 = new N5ZarrReader(path);
-        final GeffProperties nodeProps = IoUtils.loadProperties(n5, ElementType.NODE);
+        final GeffProperties nodeProps = PropertyReader.loadProperties(n5, ElementType.NODE);
 
         // This loads the PropMetadata map and then loads one GeffProperty for
         // every listed property (with the canonical paths determined by
@@ -111,7 +112,7 @@ public class Tutorial03 {
         //
         // (1)
         // Manually loaded GeffProperty<T> can also be added to a GeffProperties collection.
-        final GeffProperty<?> property = IoUtils.loadProperty(n5, "x2", nodeProps.elementIndex(), "nodes/props/x/values", null, null);
+        final GeffProperty<?> property = PropertyReader.loadProperty(n5, "x2", nodeProps.elementIndex(), "nodes/props/x/values", null, null);
         nodeProps.put(property);
         // This could be useful for supporting older geff versions, where
         // PropMetadata is missing and/or array paths are in non-standard

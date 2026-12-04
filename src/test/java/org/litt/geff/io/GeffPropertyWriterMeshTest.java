@@ -122,7 +122,7 @@ public class GeffPropertyWriterMeshTest
 		{
 			final GeffMetadata read = GeffMetadata.readFromZarr( path );
 			assertEquals( mesh, read.getMesh() );
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			assertDoesNotThrow( () -> GeffValidator.validateMesh( read, props ) );
 		}
 	}

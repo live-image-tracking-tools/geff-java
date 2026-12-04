@@ -10,6 +10,7 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.MeshMetadata;
 import org.litt.geff.GeffException;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -120,9 +121,9 @@ public final class GeffValidator
 	public static GeffValidationReport validate( final N5Reader n5 ) throws GeffException
 	{
 		final GeffMetadata metadata = GeffMetadata.readFromN5( n5, "/" );
-		final GeffProperties nodes = IoUtils.loadProperties( n5, ElementType.NODE );
+		final GeffProperties nodes = PropertyReader.loadProperties( n5, ElementType.NODE );
 		// A node-only container has no edges group.
-		final GeffProperties edges = n5.exists( "/edges" ) ? IoUtils.loadProperties( n5, ElementType.EDGE ) : null;
+		final GeffProperties edges = n5.exists( "/edges" ) ? PropertyReader.loadProperties( n5, ElementType.EDGE ) : null;
 		return validate( metadata, nodes, edges );
 	}
 

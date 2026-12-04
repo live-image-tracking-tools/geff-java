@@ -115,7 +115,7 @@ samples/tutorial/polygons.zarr/
 final GeffMetadata readMetadata = GeffMetadata.readFromZarr( path.toString() );
 System.out.println( "Property to use for the polygon shape: " + readMetadata.getPolygon() );
 
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 
 @SuppressWarnings( "unchecked" )
 final GeffProperty< DoubleType > outline = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "outline" );

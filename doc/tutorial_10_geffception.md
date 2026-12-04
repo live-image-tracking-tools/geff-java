@@ -156,12 +156,12 @@ The related objects of type `geff` are found with `getGeffObjects()`. The path o
 GeffMetadata coreMetadataRead = GeffMetadata.readFromN5( n5, "core.geff" );
 RelatedObject coreRo = coreMetadataRead.getRelatedObjects().getGeffObjects().get( 0 );
 
-GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 // ... x, y, t, tracklet_id fetched as in step 9 ...
 
 String trackletGroup = coreRo.resolve( "core.geff" );
 GeffMetadata trackletMetadataRead = GeffMetadata.readFromN5( n5, trackletGroup );
-GeffProperties trackletProps = IoUtils.loadProperties( n5, ElementType.NODE, trackletGroup );
+GeffProperties trackletProps = PropertyReader.loadProperties( n5, ElementType.NODE, trackletGroup );
 // ... lineage_id, n_nodes fetched as in step 9 ...
 
 RelatedObject trackletRo = trackletMetadataRead.getRelatedObjects().getGeffObjects().get( 0 );

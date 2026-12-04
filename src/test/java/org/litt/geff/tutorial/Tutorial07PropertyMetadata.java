@@ -14,6 +14,7 @@ import org.litt.geff.GeffMetadata;
 import org.litt.geff.PropMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -30,7 +31,8 @@ import net.imglib2.type.numeric.real.DoubleType;
  * optional human-friendly <em>name</em>, a <em>description</em>, a
  * <em>unit</em>, and a bag of unknown attributes for fields introduced by
  * versions of the specification newer than this library. This step shows how to
- * fill them.
+ * fill them, and also the free-form {@code extra} object of the graph-level
+ * metadata, the place for application-specific annotations.
  */
 public class Tutorial07PropertyMetadata
 {
@@ -76,8 +78,19 @@ public class Tutorial07PropertyMetadata
 		 * build the metadata from the writer, and complete the human part
 		 * afterwards: the PropMetadata entries are mutable, and their setters
 		 * are the way to add the unit, the name and the description.
+		 *
+		 * The builder call also sets the free-form `extra` object of the
+		 * geff metadata: a bag of application-specific keys and values that
+		 * the core specification does not reserve. Anything you put there
+		 * survives the round trip untouched; consumers that do not know
+		 * about it ignore it.
 		 */
-		final GeffMetadata metadata = writer.newMetadataBuilder().build();
+		final GeffMetadata metadata = writer.newMetadataBuilder()
+				.extra( Map.of(
+						"experiment", "test plate 42",
+						"microscope", "Nikon Ti2, 60x NA 1.4",
+						"acquisition_date", "2026-12-04" ) )
+				.build();
 		final Map< String, PropMetadata > manifest = metadata.getNodePropsMetadata();
 		manifest.get( "x" ).setUnit( GeffAxis.UNIT_MICROMETER );
 		manifest.get( "y" ).setUnit( GeffAxis.UNIT_MICROMETER );
@@ -123,9 +136,12 @@ public class Tutorial07PropertyMetadata
 				System.out.println( "     - unknown attributes: " + pm.getUnknownAttributes() );
 			}
 
+			// The free-form extra object survives the round trip untouched.
+			System.out.println( "Extra metadata: " + readMetadata.getExtra() );
+
 			// The values themselves are read as in step 1; nothing changed
 			// for them. Let's just verify the area of the first cell.
-			final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 			nodeProps.elementIndex().set( 0 );
 			@SuppressWarnings( "unchecked" )
 			final GeffProperty< DoubleType > area = ( GeffProperty< DoubleType > ) nodeProps.properties().get( "area" );

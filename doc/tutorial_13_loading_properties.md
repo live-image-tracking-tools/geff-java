@@ -9,7 +9,7 @@ The full source is `Tutorial13LoadingProperties`. We read the spheres of step 4,
 One call. No array paths: `loadProperties` reads the property metadata from the geff group of the store, determines for each property whether it is optional and/or var-length, derives the canonical Zarr array paths, and loads one `GeffProperty` per property, the `id` property included:
 
 ```java
-GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 System.out.println( "nodeProps = " + nodeProps );
 // prints:
 //   nodeProps = GeffProperties{
@@ -76,7 +76,7 @@ for ( int i = 0; i < nodeProps.numElements(); ++i )
 Sometimes you have a `GeffProperty` that did **not** come from the reader: loaded manually from a non-standard location (e.g. an old geff file whose property metadata is missing), or built in memory by hand. `put()` inserts it into the collection, after which it is indistinguishable from the loaded ones:
 
 ```java
-GeffProperty< ? > x2 = IoUtils.loadProperty( n5, "x2", nodeProps.elementIndex(),
+GeffProperty< ? > x2 = PropertyReader.loadProperty( n5, "x2", nodeProps.elementIndex(),
         "nodes/props/x/values", null, null );
 nodeProps.put( x2 );
 System.out.println( nodeProps.properties().keySet() );
@@ -95,7 +95,7 @@ But how does a true reader know **which** group to open? For the primary graph, 
 
 ```java
 // The primary graph: the cell graph of the fork (step 10).
-GeffProperties coreProps = IoUtils.loadProperties( n5, ElementType.NODE, "core.geff" );
+GeffProperties coreProps = PropertyReader.loadProperties( n5, ElementType.NODE, "core.geff" );
 System.out.println( "core.geff: numElements = " + coreProps.numElements()
         + ", properties = " + coreProps.properties().keySet() );
 // prints:
@@ -108,7 +108,7 @@ RelatedObject trackletRo = coreMeta.getRelatedObjects().getGeffObjects().get( 0 
 String trackletGroup = trackletRo.resolve( "core.geff" );
 // prints: tracklet graph at: core.geff/tracklet.geff
 
-GeffProperties trackletProps = IoUtils.loadProperties( n5, ElementType.NODE, trackletGroup );
+GeffProperties trackletProps = PropertyReader.loadProperties( n5, ElementType.NODE, trackletGroup );
 // prints: tracklet.geff: numElements = 4, properties = [lineage_id, n_nodes]
 
 // And once more, down to the lineage graph.
@@ -117,7 +117,7 @@ RelatedObject lineageRo = trackletMeta.getRelatedObjects().getGeffObjects().get(
 String lineageGroup = lineageRo.resolve( trackletGroup );
 // prints: lineage graph at: core.geff/tracklet.geff/lineage.geff
 
-GeffProperties lineageProps = IoUtils.loadProperties( n5, ElementType.NODE, lineageGroup );
+GeffProperties lineageProps = PropertyReader.loadProperties( n5, ElementType.NODE, lineageGroup );
 // prints: lineage.geff: numElements = 2, properties = [n_tracklets]
 ```
 

@@ -1,6 +1,34 @@
 package org.litt.geff.props;
 
 import java.util.Arrays;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntFunction;
+import java.util.function.ToLongFunction;
+
+import org.litt.geff.props.FunctionTypes.ToBooleanArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToBooleanFunction;
+import org.litt.geff.props.FunctionTypes.ToByteArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToByteFunction;
+import org.litt.geff.props.FunctionTypes.ToDoubleArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToFloatArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToFloatFunction;
+import org.litt.geff.props.FunctionTypes.ToIntArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToLongArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToMaybeStringFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableBooleanFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableByteFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableDoubleFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableFloatFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableIntFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableLongFunction;
+import org.litt.geff.props.FunctionTypes.ToNullableShortFunction;
+import org.litt.geff.props.FunctionTypes.ToShortArrayFunction;
+import org.litt.geff.props.FunctionTypes.ToShortFunction;
+import org.litt.geff.props.FunctionTypes.ToStringFunction;
+import org.litt.geff.props.Maybe.MaybeString;
 
 import net.imglib2.FinalDimensions;
 import net.imglib2.Point;
@@ -14,16 +42,6 @@ import net.imglib2.type.numeric.integer.UnsignedShortType;
 import net.imglib2.type.numeric.real.DoubleType;
 import net.imglib2.type.numeric.real.FloatType;
 import net.imglib2.util.IntervalIndexer;
-
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.function.ToDoubleFunction;
-import java.util.function.ToIntFunction;
-import java.util.function.ToLongFunction;
-
-import org.litt.geff.props.FunctionTypes.*;
-import org.litt.geff.props.Maybe.*;
 
 public class PropertyAdapters {
 
@@ -270,6 +288,19 @@ public class PropertyAdapters {
         return varLengthArray(identifier, BoolType::new, supplier, dims, numDimensions, (type, data, i) -> type.set(data[i]));
     }
 
+    /**
+     * A fixed-length n-dimensional array property, e.g. the (d, d) covariance
+     * matrix of an ellipsoid shape. The data supplier returns the flat array
+     * of one element's entry in C order (numpy: last dimension fastest), e.g.
+     * the 9 entries of a 3x3 matrix, row-major. The dimensions are the
+     * per-element shape in NUMPY order (slowest axis first), and the shape is
+     * the same for all elements. Nullable accessors: a null data array means
+     * the property is missing for that element.
+     */
+    public static <O> PropertyAdapter<O, DoubleType> wrap(final String identifier, final ToDoubleArrayFunction<O> supplier, final long[] dimensions) {
+        return fixedLengthArray(identifier, DoubleType::new, supplier, dimensions, (type, data, i) -> type.set(data[i]));
+    }
+
 
     //-------------------------------------------------------------------------
     //  internal
@@ -392,6 +423,38 @@ public class PropertyAdapters {
         return numDimensions;
     }
 
+	/*
+	 * fixed-length nD array. Like varLengthArray, but the per-element shape is
+	 * constant: the dimensions are given once, in NUMPY order (slowest axis
+	 * first), and every element's entry must be a flat array of exactly
+	 * dim0*dim1*... values in C order. Nullable accessors: a null data array
+	 * means the property is missing for that element (recorded in the missing
+	 * mask). The dims array is NOT modified per element: it is the property's
+	 * fixed shape.
+	 */
+    static <O, T, P> PropertyAdapter<O, T> fixedLengthArray(
+            final String identifier,
+            final Supplier<T> typeSupplier,
+            final Function<O, P> dataSupplier,
+            final long[] numpyDims,
+            final VectorTypeUpdate<P, T> elementUpdate) {
+        final long[] dims = new long[checkNumDimensions(numpyDims.length)];
+        copyDims(numpyDims, dims);
+        for (final long dim : dims)
+            if (dim < 1)
+                throw new IllegalArgumentException(
+                        "Fixed-length array dimensions must all be >= 1 (got " + java.util.Arrays.toString(numpyDims) + ").");
+        final T type = typeSupplier.get();
+        final ArrayRandomAccess<P, T> ra = new ArrayRandomAccess<>(type, elementUpdate, dims);
+        final PropertyRAI<T> values = new PropertyRAI<>(FinalDimensions.wrap(dims), ra);
+        final Missing missing = new Missing();
+        return new DefaultPropertyAdapter<>(identifier, true, false, values, missing, obj -> {
+            final P data = dataSupplier.apply(obj);
+            if (missing.setPresent(data != null))
+                ra.setData(data);
+        });
+    }
+
     private static void copyDims(final long[] source, final long[] target) {
         if (source.length != target.length)
             throw new IllegalArgumentException(
@@ -410,7 +473,7 @@ public class PropertyAdapters {
             return missing;
         }
 
-        public boolean setPresent(boolean present) {
+        public boolean setPresent(final boolean present) {
             this.missing = !present;
             return present;
         }
@@ -419,7 +482,7 @@ public class PropertyAdapters {
     private static class ScalarRandomAccess<T> extends Point implements RandomAccess<T> {
         private final T type;
 
-        ScalarRandomAccess(T type) {
+        ScalarRandomAccess(final T type) {
             super(0);
             this.type = type;
         }
@@ -440,13 +503,13 @@ public class PropertyAdapters {
         private final VectorTypeUpdate<P, T> vectorTypeUpdate;
         private P data;
 
-        VectorRandomAccess(T type, VectorTypeUpdate<P, T> vectorTypeUpdate) {
+        VectorRandomAccess(final T type, final VectorTypeUpdate<P, T> vectorTypeUpdate) {
             super(1);
             this.type = type;
             this.vectorTypeUpdate = vectorTypeUpdate;
         }
 
-        void setData(P data) {
+        void setData(final P data) {
             this.data = data;
         }
 
@@ -518,7 +581,7 @@ public class PropertyAdapters {
         private final T type;
         private T value;
 
-        ValueRandomAccess(T type) {
+        ValueRandomAccess(final T type) {
             super(0);
             this.type = type;
         }
@@ -538,7 +601,7 @@ public class PropertyAdapters {
             throw new UnsupportedOperationException();
         }
 
-        void setValue(T value) {
+        void setValue(final T value) {
             this.value = value;
         }
     }
@@ -577,7 +640,7 @@ public class PropertyAdapters {
         }
 
         @Override
-        public PropertyAdapter<O, T> adapt(O obj) {
+        public PropertyAdapter<O, T> adapt(final O obj) {
             update.accept(obj);
             return this;
         }
@@ -618,7 +681,7 @@ public class PropertyAdapters {
         }
 
         @Override
-        public void set(GeffProperty<T> property) {
+        public void set(final GeffProperty<T> property) {
             throw new UnsupportedOperationException();
         }
 

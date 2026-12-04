@@ -5,6 +5,7 @@ import net.imglib2.type.numeric.real.FloatType;
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.GeffProperty;
 
@@ -36,7 +37,7 @@ public class Tutorial01 {
         final String missingPath = null; // no "missing" array (property is not optional)
         final String dataPath = null; // no "data" array (property is fixed-length)
 
-        final GeffProperty<?> property = IoUtils.loadProperty(n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath);
+        final GeffProperty<?> property = PropertyReader.loadProperty(n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath);
         System.out.println("property = " + property);
         // prints:
         //   property = GeffProperty<DoubleType>{identifier="x", scalar}

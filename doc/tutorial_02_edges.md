@@ -38,7 +38,7 @@ final List< Edge > edges = List.of(
 The graph corresponding to this data looks like this:
 
 ```
-graph:						(0)   ->   (1)   ->   (2)
+graph:            (0)   ->   (1)   ->   (2)
 x:                 1.         4.         7. 
 y:                 2.         5.         8.
 weight:                 1.5        2.5
@@ -97,8 +97,8 @@ With this, you have a proper directed graph
 Node and edge properties are loaded separately, and each is discovered from its own manifest in the metadata:
 
 ```java
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
-final GeffProperties edgeProps = IoUtils.loadProperties( n5, ElementType.EDGE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
+final GeffProperties edgeProps = PropertyReader.loadProperties( n5, ElementType.EDGE );
 ```
 
 Within `edgeProps`, the element index works exactly as for nodes: it is common to the id property and all the edge properties. The id of an edge is a fixed-length vector of 2 values, so it is read through an *array* supplier:

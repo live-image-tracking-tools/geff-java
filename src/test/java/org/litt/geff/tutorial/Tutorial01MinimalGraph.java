@@ -12,6 +12,7 @@ import org.litt.geff.GeffException;
 import org.litt.geff.GeffMetadata;
 import org.litt.geff.io.GeffPropertyWriter;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementType;
 import org.litt.geff.props.GeffProperties;
 import org.litt.geff.props.GeffProperty;
@@ -103,7 +104,7 @@ public class Tutorial01MinimalGraph
 			System.out.println( "Directed graph? " + readMetadata.isDirected() );
 
 			// Properties are discovered from the metadata we just wrote.
-			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			final GeffProperties props = PropertyReader.loadProperties( n5, ElementType.NODE );
 			final Set< String > keys = props.properties().keySet();
 			System.out.println( "Number of properties (id excluded): " + keys.size() );
 			System.out.println( "\nProperties (id excluded):" );

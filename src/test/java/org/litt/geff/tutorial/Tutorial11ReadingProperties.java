@@ -4,6 +4,7 @@ import java.nio.file.Path;
 
 import org.janelia.saalfeldlab.n5.N5Reader;
 import org.litt.geff.io.IoUtils;
+import org.litt.geff.io.PropertyReader;
 import org.litt.geff.props.ElementIndex;
 import org.litt.geff.props.GeffProperty;
 
@@ -72,7 +73,7 @@ public class Tutorial11ReadingProperties
 			// no "data" array: the property is fixed-length
 			final String dataPath = null;
 
-			final GeffProperty< ? > property = IoUtils.loadProperty( n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath );
+			final GeffProperty< ? > property = PropertyReader.loadProperty( n5, identifier, new ElementIndex(), valuesPath, missingPath, dataPath );
 			System.out.println( "property = " + property );
 			// prints:
 			// property = GeffProperty<DoubleType>{identifier="x", scalar}
@@ -201,7 +202,7 @@ public class Tutorial11ReadingProperties
 			final Path spheresPath = Tutorial01MinimalGraph.tutorialDir.resolve( "spheres-missing.zarr" );
 			try (N5Reader spheresN5 = IoUtils.openZarrReader( spheresPath.toString() ))
 			{
-				final GeffProperty< DoubleType > radius = IoUtils.loadProperty( spheresN5, "radius", new ElementIndex(),
+				final GeffProperty< DoubleType > radius = PropertyReader.loadProperty( spheresN5, "radius", new ElementIndex(),
 						"nodes/props/radius/values", "nodes/props/radius/missing", null );
 				System.out.println( "\nradius = " + radius );
 				// prints:

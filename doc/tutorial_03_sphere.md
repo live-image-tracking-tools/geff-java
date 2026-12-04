@@ -75,7 +75,7 @@ final GeffMetadata readMetadata = GeffMetadata.readFromZarr( path.toString() );
 System.out.println( "GEFF version: " + readMetadata.getGeffVersion() );
 System.out.println( "Directed graph? " + readMetadata.isDirected() );
 
-final GeffProperties nodeProps = IoUtils.loadProperties( n5, ElementType.NODE );
+final GeffProperties nodeProps = PropertyReader.loadProperties( n5, ElementType.NODE );
 System.out.println( "Node properties (id excluded): " + nodeProps.properties().keySet() );
 
 // Do we have a sphere shape for nodes?
