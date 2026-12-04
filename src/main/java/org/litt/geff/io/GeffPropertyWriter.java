@@ -823,7 +823,16 @@ public class GeffPropertyWriter<O> {
     }
 
     private static GeffProperty<?> dropAllPresentMask(final GeffProperty<?> prop) {
-        if (!prop.isOptional() || !(prop instanceof ImgBacked))
+        if (!prop.isOptional())
+            return prop;
+        // String properties carry their mask outside the imglib2 machinery.
+        if (prop instanceof StringProperty) {
+            final StringProperty stringProperty = (StringProperty) prop;
+            if (anyMissing(stringProperty.getMissingRAI()))
+                return prop;
+            return stringProperty.withoutMissing();
+        }
+        if (!(prop instanceof ImgBacked))
             return prop;
         final RandomAccessibleInterval<? extends BooleanType<?>> mask =
                 ((ImgBacked<?>) prop).getMissingRAI();

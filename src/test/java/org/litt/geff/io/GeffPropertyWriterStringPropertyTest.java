@@ -133,4 +133,41 @@ public class GeffPropertyWriterStringPropertyTest
 			assertEquals( "apical", Suppliers.asMaybeStringSupplier( label ).get().get() );
 		}
 	}
+
+	@Test
+	@DisplayName( "An optional string property without missing values round-trips as non-optional" )
+	void testOptionalStringAllPresent( @TempDir final Path dir ) throws IOException, Exception
+	{
+		// A Maybe accessor, but no null: the property is declared optional by
+		// its accessor type, yet no value is missing.
+		final List< Cell > cells = List.of(
+				new Cell( 0, "apical" ),
+				new Cell( 1, "basal" ) );
+
+		final GeffPropertyWriter< Cell > writer = new GeffPropertyWriter<>( cells, ElementType.NODE )
+				.id( ( java.util.function.ToLongFunction< Cell > ) Cell::id, "<u8" )
+				.add( "label", ( ToMaybeStringFunction< Cell > ) o -> new MaybeString( o.label() ) );
+		final String path = dir.resolve( "labels-all-present.geff" ).toString();
+		try (final N5Writer n5 = IoUtils.createZarrWriter( path ))
+		{
+			writer.write( n5, null, 0 );
+			writer.newMetadataBuilder().build().write( n5 );
+		}
+
+		// No mask is written: the container is exactly that of a plain
+		// string property.
+		assertFalse( Files.exists( Path.of( path, "nodes/props/label/missing" ) ) );
+
+		try (final N5Reader n5 = IoUtils.openZarrReader( path ))
+		{
+			final GeffProperties props = IoUtils.loadProperties( n5, ElementType.NODE );
+			@SuppressWarnings( "unchecked" )
+			final GeffProperty< String > label = ( GeffProperty< String > ) ( GeffProperty< ? > ) props.property( "label" );
+			assertFalse( label.isOptional(), "an all-present property must not be optional" );
+			label.elementIndex().set( 0 );
+			assertEquals( "apical", label.getAt() );
+			label.elementIndex().set( 1 );
+			assertEquals( "basal", label.getAt() );
+		}
+	}
 }

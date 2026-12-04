@@ -160,6 +160,18 @@ public class StringProperty implements GeffProperty< String >
 		return missing;
 	}
 
+	/**
+	 * Returns a copy of this property without the missing mask: a
+	 * non-optional string property with the same values. Used by the writer
+	 * when the harvest shows that no value is missing, so that an
+	 * all-present optional property is written exactly like a plain one.
+	 * The values array is shared, not copied.
+	 */
+	public StringProperty withoutMissing()
+	{
+		return new StringProperty( identifier, values, null, elementIndex );
+	}
+
 	private class RA extends Point implements RandomAccess< String >
 	{
 
