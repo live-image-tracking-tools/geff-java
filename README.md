@@ -242,6 +242,54 @@ dataset.zarr/
         └── ...
 ```
 
+## Boolean and string datasets: a hand-written bridge in the N5 layer
+
+> ⚠️ WARNING  ⚠️
+
+The GEFF specification prescribes two Zarr data types that n5-zarr does not
+support today:
+
+- the `missing` masks of optional properties must be **boolean** arrays
+  (`data_type: "bool"`);
+- string properties must be **Zarr v3 string** arrays, the `vlen-utf8`
+  string extension (`data_type: "string"` with the `vlen-utf8` codec).
+
+n5-zarr's `ZarrV3DataType` enum knows neither `bool` nor `string`, so such
+datasets are invisible to it: `getDatasetAttributes()` returns `null`, and
+nothing can be written through it. Since GEFF *requires* both types, this
+is not something geff-java can route around.
+
+The first workaround for booleans was proposed by Tobias Pietzsch: write
+the dataset by hand on top of the n5 `KeyValueAccess`, and on the read side
+let n5 see it as a plain `uint8` array by rewriting `data_type: "bool"` to
+`"uint8"` in the array's `zarr.json` before n5 parses it
+(`IoUtils.installZarrV3BoolAdapter`). Strings follow the same pattern: the
+writer emits the `zarr.json` and the chunk bytes itself
+(`IoUtils.writeV3StringDataset`, chunk layout: a uint32 element count, then
+per element a uint32 byte length followed by the UTF-8 bytes, the layout
+the `vlen-utf8` codec prescribes), and the reader decodes the chunks by
+hand (`IoUtils.loadStringProperty`).
+
+Both writers share one template, `IoUtils.writeV3ManualDatasetZarrJson`,
+which writes the container metadata for a single-chunk, uncompressed,
+regularly chunked 1D array. This carries two limitations, documented rather
+than hidden: the hand-written `string` datasets use the plain
+`[vlen-utf8]` codec chain only, so datasets written by geff-python (which
+adds zstd compression and sharding) fail to load in geff-java with an
+explanatory error; and the hand-written datasets are always single-chunk
+and uncompressed, regardless of the chunking and compression used for the
+numeric properties of the same file.
+
+<u>This bridge is meant to be temporary</u>. It lives entirely in `IoUtils` (the
+methods named above), and it should be deleted as soon as n5-zarr registers
+the Zarr v3 `bool` and `string` data types, ideally with support for the
+`vlen-utf8` codec and sharded reads, at which point geff-java can go back
+to plain n5 calls for both. Until then, the cross-language test suite
+(`cross-language-tests/run_tests.py`) keeps the two workarounds honest
+against geff-python and zarr-python.
+
+The bridge was built by JYT, but for this he relied heavily on Claude's advices, given his limited proficiency in Zarr and N5. Use with care; review with kindness. 
+
 ## Technical Information
 
 ### Maintainer
