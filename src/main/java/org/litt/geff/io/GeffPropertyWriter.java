@@ -639,8 +639,8 @@ public class GeffPropertyWriter<O> {
             {
                 final DType dType = propsDTypes.get( i ) != null
                         ? propsDTypes.get( i )
-                        : IoUtils.defaultDType( Cast.unchecked( prop.type() ) );
-                dtype = IoUtils.specDTypeName( dType );
+                        : DTypes.defaultDType( Cast.unchecked( prop.type() ) );
+                dtype = DTypes.specDTypeName( dType );
             }
             manifest.put( prop.identifier(), new PropMetadata( prop.identifier(), dtype, prop.isVarlength(), null, null, null ) );
         }

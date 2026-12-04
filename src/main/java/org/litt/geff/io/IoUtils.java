@@ -127,8 +127,8 @@ public class IoUtils
 
 		final String group = normalizeGroupPath( geffGroup );
 		final String idValuesDataset = group + elementType.elementGroup() + "/ids";
-		final DatasetAttributes attrIds = attrs( n5, idValuesDataset );
-		final DType idDType = dType( attrIds );
+		final DatasetAttributes attrIds = DTypes.attrs( n5, idValuesDataset );
+		final DType idDType = DTypes.dType( attrIds );
 		final GeffPropertySpec id = new GeffPropertySpec( "id", elementType, false, false, idDType, new FinalDimensions() );
 		if ( !( N5Utils.type( id.dType().getDataType() ) instanceof IntegerType ) )
 			throw new IllegalArgumentException( idValuesDataset + " must be an integer type" );
@@ -190,21 +190,21 @@ public class IoUtils
 		 */
 		if ( "str".equals( metadata.getDtype() ) )
 		{
-			final DatasetAttributes attrMissing = attrs( n5, propsGroup + "/missing" );
+			final DatasetAttributes attrMissing = DTypes.attrs( n5, propsGroup + "/missing" );
 			return new GeffPropertySpec( metadata.getIdentifier(), elementType, false, attrMissing != null, null, new FinalDimensions() );
 		}
 
 		// The spec default for the optional varlength flag is false.
 		final boolean isVarLength = Boolean.TRUE.equals( metadata.getVarlength() );
 
-		final DatasetAttributes attrValues = attrs( n5, propsGroup + "/values" );
+		final DatasetAttributes attrValues = DTypes.attrs( n5, propsGroup + "/values" );
 		if ( attrValues == null )
 			throw new GeffException( "The metadata defines a property " + propsGroup + " but the corresponding \"values\" dataset is missing." );
 
-		final DatasetAttributes attrMissing = attrs( n5, propsGroup + "/missing" );
-		final DatasetAttributes attrData = isVarLength ? attrs( n5, propsGroup + "/data" ) : null;
+		final DatasetAttributes attrMissing = DTypes.attrs( n5, propsGroup + "/missing" );
+		final DatasetAttributes attrData = isVarLength ? DTypes.attrs( n5, propsGroup + "/data" ) : null;
 
-		final DType dType = isVarLength ? dType( attrData ) : dType( attrValues );
+		final DType dType = isVarLength ? DTypes.dType( attrData ) : DTypes.dType( attrValues );
 		final boolean isOptional = attrMissing != null;
 
 		final Dimensions dimensions;
@@ -804,7 +804,7 @@ public class IoUtils
 		final DType uint64 = new DType( "<u8", null );
 		final DType dType = optionalDType != null
 				? optionalDType
-				: defaultDType( Cast.unchecked( type ) );
+				: DTypes.defaultDType( Cast.unchecked( type ) );
 		final Compression compression = optionalCompression != null
 				? optionalCompression
 				: new RawCompression();
@@ -812,11 +812,11 @@ public class IoUtils
 		if ( property.isVarlength() )
 		{
 			writeDataset( n5, valuesPath, uint64, compression, chunkSize, imgBacked.getIndexRAI() );
-			writeDataset( n5, dataPath, dType, compression, chunkSize, matchDType( imgBacked.getDataRAI(), dType, type ) );
+			writeDataset( n5, dataPath, dType, compression, chunkSize, DTypes.matchDType( imgBacked.getDataRAI(), dType, type ) );
 		}
 		else
 		{
-			writeDataset( n5, valuesPath, dType, compression, chunkSize, matchDType( imgBacked.getDataRAI(), dType, type ) );
+			writeDataset( n5, valuesPath, dType, compression, chunkSize, DTypes.matchDType( imgBacked.getDataRAI(), dType, type ) );
 		}
 
 		writeMissing( n5, property, missingPath, imgBacked.getMissingRAI(), uint8, compression, chunkSize );
@@ -1196,23 +1196,6 @@ public class IoUtils
 	 * Works for both Zarr v2 ({@link ZarrDatasetAttributes}) and Zarr v3
 	 * ({@link ZarrV3DatasetAttributes}).
 	 */
-	private static DatasetAttributes attrs( final N5Reader n5, final String dataset )
-	{
-		return n5.getDatasetAttributes( dataset );
-	}
-
-	/**
-	 * Get the {@link DType} of a Zarr dataset, for both Zarr v2 (the {@code
-	 * DType} carries the type string directly) and Zarr v3 (a {@link
-	 * ZarrV3DataType} that is mapped back to a little-endian type string).
-	 */
-	private static DType dType( final DatasetAttributes attributes )
-	{
-		if ( attributes instanceof ZarrV3DatasetAttributes )
-			return new DType( typestrs.get( ( ( ZarrV3DatasetAttributes ) attributes ).getDType().getDataType() ), null );
-		return ( ( ZarrDatasetAttributes ) attributes ).getDType();
-	}
-
 	static < T extends NativeType< T > > void writeDataset(
 			final N5Writer n5,
 			final String dataset,
@@ -1433,117 +1416,4 @@ public class IoUtils
 		buffer[ offset + 3 ] = ( byte ) ( ( value >> 24 ) & 0xff );
 	}
 
-	/**
-	 * Get the default Zarr {@code DType} to use for writing datasets of the
-	 * given ImgLib2 {@code type}.
-	 * <p>
-	 * For compatibility with python geff the default Zarr DTypes are
-	 * little-endian (in contrast to n5-zarr which uses big-endian by default).
-	 *
-	 * @param type
-	 *            ImgLib2 type
-	 * @return corresponding default DType
-	 */
-	public static < T extends NativeType< T > > DType defaultDType( final T type )
-	{
-		return new DType( typestrs.get( N5Utils.dataType( type ) ), null );
-	}
-
-	/**
-	 * The GEFF specification name of the given {@link DType}'s data type, as
-	 * written to the {@code dtype} field of a
-	 * {@link org.litt.geff.PropMetadata} manifest entry, e.g. {@code "float64"}
-	 * for {@code "<f8"}. These are the NumPy names used by the GEFF
-	 * specification and by the geff-python implementation.
-	 *
-	 * @param dType
-	 *            the {@link DType}
-	 * @return the specification name of its data type.
-	 */
-	public static String specDTypeName( final DType dType )
-	{
-		return switch ( dType.getDataType() )
-		{
-		case INT8 -> "int8";
-		case UINT8 -> "uint8";
-		case INT16 -> "int16";
-		case UINT16 -> "uint16";
-		case INT32 -> "int32";
-		case UINT32 -> "uint32";
-		case INT64 -> "int64";
-		case UINT64 -> "uint64";
-		case FLOAT32 -> "float32";
-		case FLOAT64 -> "float64";
-		case STRING -> "str";
-		case OBJECT -> throw new IllegalArgumentException( "No GEFF specification name for the data type OBJECT." );
-		};
-	}
-
-	/**
-	 * If the requested {@link DType} has a data type different from the
-	 * imglib2 type of the interval (e.g. writing a {@code long}-backed
-	 * property as {@code "<i8"}, as the GEFF mesh specification mandates for
-	 * the "mesh_triangles" data), returns a view of the interval converted to
-	 * the matching imglib2 type. Values are converted one by one through the
-	 * imglib2 {@link IntegerType} accessors, so writing a signed DType for
-	 * values outside the signed range wraps around. Returns the input
-	 * interval unchanged when the data types match, or when the interval is
-	 * empty (there is nothing to convert, and probing the type of an empty
-	 * interval is not possible).
-	 */
-	@SuppressWarnings( { "unchecked", "rawtypes" } )
-	static < T extends NativeType< T > > RandomAccessibleInterval< T > matchDType(
-			final RandomAccessibleInterval< T > img,
-			final DType dType,
-			final T type )
-	{
-		if ( Intervals.numElements( img ) == 0 || dType.getDataType() == N5Utils.dataType( type ) )
-			return img;
-
-		// Only integer imglib2 types can be converted to an integer DType at
-		// write time. Fail eagerly with a clear message rather than letting a
-		// ClassCastException surface from within the converter later.
-		if ( !( type instanceof IntegerType ) )
-			throw new IllegalArgumentException(
-					"Cannot write a property with imglib2 type " + type.getClass().getSimpleName()
-							+ " as DType " + dType + ". Only integer imglib2 types can be written as a different (integer) DType." );
-
-		final NativeType< ? > target = switch ( dType.getDataType() )
-		{
-			case INT8 -> new ByteType();
-			case UINT8 -> new UnsignedByteType();
-			case INT16 -> new ShortType();
-			case UINT16 -> new UnsignedShortType();
-			case INT32 -> new IntType();
-			case UINT32 -> new UnsignedIntType();
-			case INT64 -> new LongType();
-			case UINT64 -> new UnsignedLongType();
-			default -> throw new IllegalArgumentException(
-					"Cannot write a property with imglib2 type " + type.getClass().getSimpleName()
-							+ " as DType " + dType + "." );
-		};
-		return ( RandomAccessibleInterval< T > ) Converters.convert(
-				img,
-				( s, t ) -> ( ( IntegerType ) t ).setInteger( ( ( IntegerType ) s ).getIntegerLong() ),
-				( T ) target );
-	}
-
-	// copied from DType, modified to use little-endian
-	private static final EnumMap< DataType, String > typestrs = new EnumMap<>( DataType.class );
-
-	static
-	{
-		typestrs.put( DataType.INT8, "|i1" );
-		typestrs.put( DataType.UINT8, "|u1" );
-		typestrs.put( DataType.INT16, "<i2" );
-		typestrs.put( DataType.UINT16, "<u2" );
-		typestrs.put( DataType.INT32, "<i4" );
-		typestrs.put( DataType.UINT32, "<u4" );
-		typestrs.put( DataType.INT64, "<i8" );
-		typestrs.put( DataType.UINT64, "<u8" );
-		typestrs.put( DataType.FLOAT32, "<f4" );
-		typestrs.put( DataType.FLOAT64, "<f8" );
-		typestrs.put( DataType.STRING, "|O" );
-		typestrs.put( DataType.OBJECT, "|O" );
-	}
 }
