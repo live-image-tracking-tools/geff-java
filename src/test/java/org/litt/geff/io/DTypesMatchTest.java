@@ -31,7 +31,7 @@ import net.imglib2.type.numeric.real.DoubleType;
  * imglib2 type (e.g. mesh triangles as {@code <i8}), and that impossible
  * conversions fail eagerly with a clear message.
  */
-public class IoUtilsMatchDTypeTest
+public class DTypesMatchTest
 {
 
 	record Node( int id, long[] tris, double[] vals )
