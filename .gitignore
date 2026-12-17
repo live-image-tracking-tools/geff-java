@@ -26,3 +26,8 @@ cross-language-tests/data/*.zarr/
 .project
 .settings/
 
+# Tutorial sample output
+samples/
+
+# cross-language tests oubtput
+cross-language-tests/__pycache__/

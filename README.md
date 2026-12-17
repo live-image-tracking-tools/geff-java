@@ -1,71 +1,99 @@
 [![Build Status](https://github.com/live-image-tracking-tools/geff-java/actions/workflows/build.yml/badge.svg)](https://github.com/live-image-tracking-tools/geff-java/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/License-BSD%202--Clause-orange.svg)](https://opensource.org/licenses/BSD-2-Clause)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=live-image-tracking-tools_geff-java&metric=coverage)](https://sonarcloud.io/summary/overall?id=live-image-tracking-tools_geff-java)
-[![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=live-image-tracking-tools_geff-java&metric=ncloc)](https://sonarcloud.io/summary/overall?id=live-image-tracking-tools_geff-java)
 
 # GEFF Java
 
-This repository contains the Java implementation of the [geff](https://github.com/live-image-tracking-tools/geff) specification.
+This repository contains the Java implementation of the [GEFF](https://liveimagetrackingtools.org/geff/latest/specification/) specification.
 
 The **Graph Exchange File Format (GEFF)** is a standardized format for storing and exchanging graphs, particularly for cell tracking and lineage analysis. This Java implementation provides comprehensive support for reading and writing GEFF data using the Zarr storage format.
 
+The specification and the reference implementation live in the [geff Python repository](https://github.com/live-image-tracking-tools/geff). geff-java aims to stay interchangeable with it, the cross-language test suite keeps the two honest.
+
+Developers are welcome to chat publicly on the Zulip channel: https://imagesc.zulipchat.com/#narrow/channel/517314-Live-Image-Tracking-Tools
+
 ## Features
 
-- **GEFF v1 spec compliance** - Reads and writes GEFF v0.2 through v1.x and beyond; version validation uses a semver pattern rather than an allowlist
-- **Zarr Format 2** - Reads and writes [Zarr Format 2](https://zarr-specs.readthedocs.io/en/latest/v2/v2.0.html) only; Zarr Format 3 is not supported
+- **GEFF spec compliance** - Reads and writes GEFF v0.2 through v1.x and beyond; version validation uses a semver pattern rather than an allowlist
+- **Zarr v3** - Writes [Zarr Format 3](https://zarr-specs.readthedocs.io/en/latest/v3/v3.0.0.html) containers; reads both Zarr v3 and legacy Zarr v2 containers
 - **Complete data model** - Support for nodes (spatial-temporal features), edges (connections), and metadata
+- **String properties** - Read and write `str` properties as Zarr v3 string datasets (`data_type: "string"` with the `vlen-utf8` codec); legacy geff-java files that encoded strings as var-length `uint8` UTF-8 are still read
 - **Flexible metadata handling** - Axis-based metadata with GeffAxis objects; supports `time`, `space`, and `channel` axis types with any axis name
 - **Custom axis names** - Node property paths for coordinates (t/x/y/z) are derived from `display_hints` combined with the axis names declared in `axes`, so non-standard names such as `frame`, `cell_x`, `cell_y` work out of the box; standard names are used as fallbacks when neither is declared
 - **Display hints** - Full `display_hints` support (`display_horizontal`, `display_vertical`, `display_depth`, `display_time`), validated against the declared axis names
 - **Property metadata** - Full `node_props_metadata` / `edge_props_metadata` support as required by the v1 spec
+- **Optional properties** - Read and write properties with a `missing` mask; a property is only stored as optional if at least one value was actually missing, and the read side trusts the mask when it is present
 - **Variable-length properties** - Read and write properties with `varlength: true` (e.g. polygon coordinates per node)
-- **Type safety** - Strong typing with comprehensive validation; graceful skip with warning for unsupported types (`str`, `bytes`)
-- **Adaptive chunking** - Chunk sizes targeting ~8 MiB per chunk (power-of-two on the first dimension)
-- **Builder patterns** - Convenient object construction with builder classes for GeffNode and GeffEdge
+- **Chunking and compression** - Single uncompressed chunk by default; pass a `Compression` and a chunk size to the writer to compress (gzip, zlib, blosc, zstd) and chunk the datasets
+- **Lazy, imglib2-backed properties** - Each property is exposed as a `GeffProperty<T>` backed by an imglib2 `RandomAccessibleInterval`; chunks are read on demand and cached, so files larger than memory work out of the box
+- **Generic property model** - `GeffProperties` gives uniform, type-safe access to arbitrary node and edge properties, without imposing an application-specific data model
+- **Annotation-based binding** - Bind your own node and edge classes to a GEFF file with `@NodeConstructor` / `@EdgeConstructor` and `@FromId` / `@FromProperty` annotations; type conversion happens automatically
 
 ## Core Classes
 
-### GeffNode
-Represents nodes in tracking graphs with spatial and temporal attributes:
-- Time point information (`t` property)
-- Spatial coordinates (x, y, z)
-- Segment identifiers (dynamic property name via metadata)
-- Additional properties: color, radius, covariance2d, covariance3d
-- Polygon geometry stored as a varlength property under `nodes/props/polygon/`
-- Variable-length properties accessible via `getVarlengthProperty(name)` / `setVarlengthProperty(name, ...)`
-- Arbitrary scalar/vector properties accessible via `getProp(name)` / `setProp(name, value)` / `getProps()`
-- **Axis-aware I/O**: property paths for time and spatial coordinates are resolved from `GeffMetadata` by combining `display_hints` and `axes`; falls back to `t`, `x`, `y`, `z` when neither is defined
-- Builder pattern for convenient object construction
-- Chunked Zarr Format 2 I/O
+### GeffProperty
 
-### GeffEdge
-Represents connections between nodes in tracking graphs:
-- Source and target node references
-- Edge properties: score, distance
-- Builder pattern for convenient object construction
-- Chunked storage for efficient large-scale edge data
+The central abstraction: one node or edge property, exposed lazily as an imglib2-backed array:
+- `T` is the imglib2 type matching the Zarr dtype (e.g. `DoubleType` for `<f8`), or `String` for string properties
+- Scalar, vector, matrix and higher-dimensional properties (see `numDimensions()`)
+- Optional properties backed by a `missing` dataset (`isOptional()`)
+- Variable-length properties backed by a `data` dataset (`isVarlength()`)
+- Decorators to convert types or rename identifiers; legacy var-length `uint8` string datasets are exposed as `String` through `VarLengthAsStringProperty`
+
+### GeffProperties
+
+A collection of `GeffProperty` of one element type (nodes or edges), plus the mandatory `id` property:
+- Generic read/modify/write access to arbitrary properties, without imposing an application-specific data model
+- Used both by the file-level readers and writers (`PropertyReader`, `PropertyWriter`) and by the binding framework as the source for constructor parameters
+
+### IoUtils
+
+Opening and creating Zarr containers (see also the bridge section below):
+- `openZarrReader(path)` / `createZarrWriter(path)` – the GEFF-tested way to open and create Zarr files
+
+### PropertyReader and PropertyWriter
+
+Reading and writing property data (the counterpart classes of the generic file I/O):
+- `PropertyReader.loadProperties(n5, elementType)` – read all properties of a GEFF group into a `GeffProperties`
+- `PropertyWriter.writeProperties(n5, properties, compression, chunkSize, geffGroup)` – write a `GeffProperties` back
+- `loadProperty` / `writeProperty` for single properties, with explicit paths
+
+### GeffPropertyWriter
+
+Fluent writer that harvests property values from arbitrary application objects (`<O>`):
+- Accessor methods take an object and return a property value, possibly a `Maybe` for optional properties or a `String` for string properties
+- A property is stored as optional only if at least one value is actually missing (`Maybe.nothing()`), all-present optional properties are written without a `missing` mask
+
+### Construction / ElementCreator (bind package)
+
+Annotation-based binding of application objects to `GeffProperties`:
+- `@NodeConstructor` / `@EdgeConstructor` on a static builder method, with `@FromId` and `@FromProperty("...")` parameters
+- `Construction.buildElements(...)` populates your objects from a `GeffProperties`; `ElementCreator` gives step-by-step control
+- Parameters may be primitives, primitive arrays, `Maybe*` / `Optional*` wrappers, `String` (from string properties, or legacy var-length `uint8`), or a `GeffProperty<?>` escape hatch
 
 ### GeffAxis
+
 Represents axis metadata for spatial and temporal dimensions:
-- Predefined constants for common axis names (t, x, y, z)
 - Type classifications: `time`, `space`, `channel`
 - Unit specifications with common constants
 - Optional min/max bounds for ROI definition
 
 ### GeffMetadata
+
 Handles GEFF metadata with schema validation:
 - Version validation via semver pattern (accepts any well-formed version)
 - GeffAxis array supporting any axis name and the three axis types
 - Node/edge property metadata maps (`nodePropsMetadata`, `edgePropsMetadata`)
 - Dynamic tracklet property name from `track_node_props["tracklet"]`
 - Graph properties (directed/undirected)
-- `display_hints` as a `GeffDisplayHint` object, validated against the declared axis names
+- Free-form `extra` object for application-specific metadata, preserved across round trips
+- `display_hints` as a `GeffDisplayHints` object, validated against the declared axis names
 - `getAxisNameByType(type)` – returns the name of the first axis matching a given type (e.g. `"time"`)
 - `getAxisNamesByType(type)` – returns all axis names matching a given type (e.g. all `"space"` axes in order)
 - `getAxisNames()` – returns all axis names, in declaration order
 - `getTimeAxisName()` / `getHorizontalAxisName()` / `getVerticalAxisName()` / `getDepthAxisName()` – resolve which axis carries the t/x/y/z coordinate (see below)
 
-### GeffDisplayHint
+### GeffDisplayHints
+
 Represents the optional `display_hints` metadata, i.e. which axis a viewer shows horizontally, vertically, as depth and as time. Since it is optional, `GeffMetadata` resolves each spatial coordinate from the following sources, in order:
 
 1. the matching display hint, which names the axis explicitly;
@@ -76,161 +104,112 @@ Represents the optional `display_hints` metadata, i.e. which axis a viewer shows
 Depth resolves to `null` for datasets that declare spatial axes but no third one, in which case no z property is read or written.
 
 ### PropMetadata
+
 Describes a single node or edge property as required by the v1 spec:
 - Fields: `identifier`, `dtype`, `varlength`, `unit`, `name`, `description`
-- Used to infer data types on write and skip unsupported types on read
-
-### VarlengthProperty
-Stores a variable-length property (one array per node with potentially different shapes):
-- `getNodeData(int nodeIndex)` – extract the data array for a specific node
-- `isMissing(int nodeIndex)` – check the optional missing-value indicator
-- Backed by a flattened data array and an offset/shape index
-
-### GeffSerializableVertex
-Lightweight geometry class internally used for storing polygon vertex coordinates:
-- Simple (x, y) coordinate storage
-- Part of the geometry package for efficient polygon handling
-
-### Geff
-Main utility class demonstrating library usage and providing examples.
+- Used to infer data types on write and describe properties on read; any other field found in a manifest entry is preserved as-is (forward compatibility)
 
 ## Requirements
 
-- Java 8 or higher
+- Java 21 or higher
 - Maven 3.6 or higher
 
 ## Dependencies
 
 - **n5** - N5/Zarr core data model
 - **n5-zarr** - Zarr format reader/writer
-- **n5-blosc** - Optional Blosc compression (falls back to raw compression if the native library is absent)
+- **n5-blosc** / **n5-zstandard** - Read-side support for blosc and zstd compressed containers
 - **imglib2** - Multi-dimensional array and interval utilities
 - **slf4j-api** - Logging facade
 
 ## Usage Example
 
 ```java
-import org.mastodon.geff.GeffEdge;
-import org.mastodon.geff.GeffMetadata;
-import org.mastodon.geff.GeffNode;
-import org.mastodon.geff.GeffAxis;
-import java.util.List;
-import java.util.ArrayList;
+import org.janelia.saalfeldlab.n5.N5Reader;
+import org.janelia.saalfeldlab.n5.N5Writer;
+import org.janelia.saalfeldlab.n5.zarr.N5ZarrReader;
+import org.janelia.saalfeldlab.n5.zarr.N5ZarrWriter;
+import org.litt.geff.GeffMetadata;
+import org.litt.geff.io.PropertyReader;
+import org.litt.geff.io.PropertyWriter;
+import org.litt.geff.props.ElementType;
+import org.litt.geff.props.GeffProperties;
+import org.litt.geff.props.GeffProperty;
 
-// Read Geff data from Zarr
-List<GeffNode> nodes = GeffNode.readFromZarr("/path/to/data.zarr/tracks");
-List<GeffEdge> edges = GeffEdge.readFromZarr("/path/to/data.zarr/tracks");
-GeffMetadata metadata = GeffMetadata.readFromZarr("/path/to/data.zarr/tracks");
+// Open a GEFF file. The generic API works on any GEFF file, without an
+// application-specific data model.
+N5Reader n5 = new N5ZarrReader("input.zarr");
 
-// Create new Geff data using builder pattern
-List<GeffNode> newNodes = new ArrayList<>();
-GeffNode node0 = new GeffNode.Builder()
-    .id(0)
-    .timepoint(0)
-    .x(10.5)
-    .y(20.3)
-    .z(5.0)
-    .segmentId(0)
-    .color(new double[]{1.0, 0.0, 0.0, 1.0}) // Red color
-    .radius(2.5)
-    .covariance2d(new double[]{1.0, 0.2, 0.2, 1.5}) // 2x2 covariance matrix flattened
-    .polygonX(new double[]{1.0, 2.0, 3.0, 4.0}) // Polygon X coordinates
-    .polygonY(new double[]{5.0, 6.0, 7.0, 8.0}) // Polygon Y coordinates
-    .build();
-newNodes.add(node0);
+// Metadata: version, axes, display hints, property metadata, ...
+GeffMetadata metadata = GeffMetadata.readFromN5(n5, "/");
 
-GeffNode node1 = new GeffNode.Builder()
-    .id(1)
-    .timepoint(1)
-    .x(11.5)
-    .y(21.3)
-    .z(6.0)
-    .segmentId(1)
-    .covariance2d(new double[]{0.8, 0.1, 0.1, 1.2}) // Different covariance
-    .polygonX(new double[]{-1.0, -2.0, -3.0, -4.0}) // Different polygon X coordinates
-    .polygonY(new double[]{-5.0, -6.0, -7.0, -8.0}) // Different polygon Y coordinates
-    .build();
-newNodes.add(node1);
+// All node properties, read lazily as imglib2-backed GeffProperty.
+GeffProperties nodes = PropertyReader.loadProperties(n5, ElementType.NODE);
+GeffProperties edges = PropertyReader.loadProperties(n5, ElementType.EDGE);
 
-// Write to Zarr format with version specification
-GeffNode.writeToZarr(newNodes, "/path/to/output.zarr/tracks", "1.0.0");
+// Inspect the "x" property: it is a scalar DoubleType property, with one
+// value per node.
+GeffProperty<?> x = nodes.property("x");
+System.out.println(x); // GeffProperty<DoubleType>{identifier="x", scalar}
+for (int i = 0; i < 3; i++) {
+    x.elementIndex().set(i);
+    System.out.println(i + ": " + x.values().randomAccess().get());
+}
+// prints:
+//   GeffProperty<DoubleType>{identifier="x", scalar}
+//   0: 1.0
+//   1: 0.9
+//   2: 0.8
 
-// Create new edges using builder pattern
-List<GeffEdge> newEdges = new ArrayList<>();
-GeffEdge edge = new GeffEdge.Builder()
-    .setId(0)
-    .setSourceNodeId(0)
-    .setTargetNodeId(1)
-    .setScore(0.95)
-    .setDistance(1.4)
-    .build();
-newEdges.add(edge);
+// Write the properties to a new file...
+try (N5Writer out = new N5ZarrWriter("output.zarr")) {
+    PropertyWriter.writeProperties(out, nodes, null, 0, null);
+    PropertyWriter.writeProperties(out, edges, null, 0, null);
+}
+// ... and the metadata last.
+GeffMetadata.writeToZarr(metadata, "output.zarr");
+```
 
-// Write to Zarr format
-GeffEdge.writeToZarr(newEdges, "/path/to/output.zarr/tracks", "1.0.0");
+To load GEFF data into your own classes, use the annotation-based binding framework (see the tutorials in `doc/` for full working examples):
 
-// Set a custom variable-length property per node.
-// Example: per-node UTF-8 label stored as uint8 byte array.
-// (Note: polygon vertices use the dedicated polygonX/polygonY fields instead.)
-String label0 = "cell_A";
-String label1 = "細胞_B"; // multibyte characters are supported via UTF-8 encoding
-byte[] bytes0 = label0.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-byte[] bytes1 = label1.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+```java
+import static org.litt.geff.bind.Construction.buildElements;
 
-Object[] data0 = new Object[bytes0.length];
-for (int i = 0; i < bytes0.length; i++) data0[i] = bytes0[i] & 0xFF;
+import org.litt.geff.bind.Construction.FromId;
+import org.litt.geff.bind.Construction.FromProperty;
+import org.litt.geff.bind.Construction.NodeConstructor;
+import org.litt.geff.props.Maybe;
 
-Object[] data1 = new Object[bytes1.length];
-for (int i = 0; i < bytes1.length; i++) data1[i] = bytes1[i] & 0xFF;
-
-node0.setVarlengthProperty("label", new VarlengthProperty("label", "uint8", data0));
-node1.setVarlengthProperty("label", new VarlengthProperty("label", "uint8", data1));
-
-// Decode the label back after reading
-List<GeffNode> readNodes = GeffNode.readFromZarr("/path/to/data.zarr/tracks");
-VarlengthProperty labelProp = readNodes.get(0).getVarlengthProperty("label");
-if (labelProp != null && !labelProp.isMissing()) {
-    Object[] labelData = labelProp.getData();
-    byte[] labelBytes = new byte[labelData.length];
-    for (int i = 0; i < labelData.length; i++) labelBytes[i] = ((Number) labelData[i]).byteValue();
-    String label = new String(labelBytes, java.nio.charset.StandardCharsets.UTF_8);
+class Builder {
+    @NodeConstructor
+    public void addNode(
+            @FromId long id,
+            @FromProperty("t") int t,
+            @FromProperty("x") double x,
+            @FromProperty("y") double y,
+            @FromProperty("radius") Maybe.MaybeDouble radius,
+            @FromProperty("label") String label) {
+        // ... create and register your node object here.
+        // "radius" is optional: Maybe.MaybeDouble tells whether it is present.
+        // "label" is a string property, read as a plain String whatever the
+        // on-disk representation (Zarr v3 string dataset, or legacy
+        // var-length uint8).
+    }
 }
 
-// Create metadata with axis information
-GeffAxis[] axes = {
-    new GeffAxis(GeffAxis.NAME_TIME, GeffAxis.TYPE_TIME, GeffAxis.UNIT_SECOND, 0.0, 100.0),
-    new GeffAxis(GeffAxis.NAME_SPACE_X, GeffAxis.TYPE_SPACE, GeffAxis.UNIT_MICROMETER, 0.0, 1024.0),
-    new GeffAxis(GeffAxis.NAME_SPACE_Y, GeffAxis.TYPE_SPACE, GeffAxis.UNIT_MICROMETER, 0.0, 1024.0),
-    new GeffAxis(GeffAxis.NAME_SPACE_Z, GeffAxis.TYPE_SPACE, GeffAxis.UNIT_MICROMETER, 0.0, 100.0)
-};
-GeffMetadata metadata = new GeffMetadata("1.0.0", true, axes);
-GeffMetadata.writeToZarr(metadata, "/path/to/output.zarr/tracks");
-
-// Use custom axis names (e.g. "frame", "cell_x", "cell_y" instead of "t", "x", "y")
-// Node property paths are resolved from the axis names declared in metadata.
-GeffAxis[] customAxes = {
-    new GeffAxis("frame",  GeffAxis.TYPE_TIME,  "frame",  0.0, 500.0),
-    new GeffAxis("cell_x", GeffAxis.TYPE_SPACE, "pixel",  0.0, 1024.0),
-    new GeffAxis("cell_y", GeffAxis.TYPE_SPACE, "pixel",  0.0, 768.0)
-};
-GeffMetadata customMetadata = new GeffMetadata("1.0.0", true, customAxes);
-// GeffNode.writeToZarr will write to nodes/props/frame/values,
-// nodes/props/cell_x/values, nodes/props/cell_y/values automatically.
-GeffNode.writeToZarr(newNodes, "/path/to/output.zarr/tracks", customMetadata);
-GeffMetadata.writeToZarr(customMetadata, "/path/to/output.zarr/tracks");
-
-// When reading back, pass the metadata so axis names are resolved correctly:
-GeffMetadata readMetadata = GeffMetadata.readFromZarr("/path/to/output.zarr/tracks");
-List<GeffNode> readNodes = GeffNode.readFromZarr("/path/to/output.zarr/tracks", readMetadata);
-
-// Query axis names from metadata directly:
-String timeAxis  = readMetadata.getAxisNameByType("time");   // "frame"
-String[] spaceAxes = readMetadata.getAxisNamesByType("space"); // ["cell_x", "cell_y"]
+// Invoke the constructor method for every node in the file.
+buildElements(new Builder(), nodes);
 ```
+
+## Tutorials
+
+A step-by-step tutorial series is available in `doc/tutorial_00_index.md`, each step backed by a runnable class in `src/test/java/org/litt/geff/tutorial/`.
+It covers writing and reading graphs, metadata, axes and display hints, optional and var-length properties, string properties, meshes, and compression/chunking.
 
 ## Building
 
-geff-java prefers `BloscCompression` for writing datasets when [c-blosc](https://github.com/Blosc/c-blosc) is available. If Blosc is not installed, it will print a warning and automatically fall back to `RawCompression`.
+By default the writer stores every dataset uncompressed in a single chunk.
+Pass a `Compression` and a chunk size to the write methods to compress and chunk the numeric datasets (see `Tutorial16Compression` for a comparison of the resulting sizes and access patterns).
 
 ```bash
 mvn clean compile
@@ -245,11 +224,6 @@ Round-trip tests validate interoperability between geff-java and the Python refe
 **Requirements:**
 - [uv](https://docs.astral.sh/uv/) (Python package manager)
 
-**Optional compression support:**
-- If [c-blosc](https://github.com/Blosc/c-blosc) is installed, geff-java will use `BloscCompression` for output datasets.
-- If Blosc is not available, geff-java prints a warning and automatically falls back to `RawCompression`, so end users can still run the library and the cross-language tests without extra native setup.
-- On macOS, Blosc can be installed with `brew install c-blosc`.
-
 **Run tests:**
 ```bash
 mvn package -DskipTests
@@ -261,40 +235,61 @@ The tests create GEFF files with Python, read/write them with Java, and validate
 
 ## Data Format
 
-The library follows the Geff specification for biological tracking data:
+The library writes Zarr v3 containers, in which every group and array carries its own `zarr.json` file, and stores the GEFF metadata in the `geff` key of the attributes of the root `zarr.json`:
 
 ```
 dataset.zarr/
-├── .zgroup
-├── .zattrs                         # Geff metadata:
-│                                   #   version, directed, axes,
-│                                   #   node_props_metadata,
-│                                   #   edge_props_metadata,
-│                                   #   track_node_props, display_hints
-└── tracks/
-    ├── .zgroup
-    ├── nodes/
-    │   ├── ids/                    # Node IDs [N]
-    │   ├── props/
-    │   │   ├── <t>/values          # Time points [N]   (name from axes[type=time], default "t")
-    │   │   ├── <x>/values          # X coordinates [N] (name from display_hints/axes, default "x")
-    │   │   ├── <y>/values          # Y coordinates [N] (name from display_hints/axes, default "y")
-    │   │   ├── <z>/values          # Z coordinates [N] (name from display_hints/axes, default "z", optional)
-    │   │   ├── color/values        # RGBA colors [N, 4] (optional)
-    │   │   ├── radius/values       # Node radii [N] (optional)
-    │   │   ├── <tracklet>/values   # Track IDs [N] (name from track_node_props, optional)
-    │   │   ├── covariance2d/values # Flattened 2D covariance [N, 4] (optional)
-    │   │   ├── covariance3d/values # Flattened 3D covariance [N, 6] (optional)
-    │   │   └── <varlength_prop>/   # Variable-length property, e.g. polygon (optional)
-    │   │       ├── data            # Flattened values [V]
-    │   │       ├── values          # Offsets and shapes [N, ndim+1]
-    │   │       └── missing         # Missing-value mask [N] (optional)
-    └── edges/
-        ├── ids/                    # Source/target node ID pairs [N, 2]
-        └── props/
-            ├── distance/values     # Edge distances [N] (optional)
-            └── score/values        # Edge scores [N] (optional)
+├── zarr.json                       # Root group: "attributes" > "geff"
+│                                   #   (geff_version, directed, axes,
+│                                   #    node_props_metadata,
+│                                   #    edge_props_metadata,
+│                                   #    track_node_props, display_hints, ...)
+├── nodes/
+│   ├── zarr.json
+│   ├── ids/                        # Node IDs [N]
+│   └── props/
+│       └── <prop_id>/              # <prop_id> from node_props_metadata
+│           ├── values/             # Property values [N, ...] (first
+│           │                       #  dimension is the element index); for
+│           │                       #  var-length properties, offsets and
+│           │                       #  shapes [N, ndim+1] instead
+│           ├── missing/            # Missing-value mask [N] (optional
+│           │                       #  properties only)
+│           └── data/               # Flattened values [V] (var-length only)
+└── edges/
+    ├── zarr.json
+    ├── ids/                        # Source/target node ID pairs [N, 2]
+    └── props/
+        └── <prop_id>/
+            └── ...
 ```
+
+Numeric properties are stored with the dtype prescribed by the manifest (`int8` to `float64`), missing masks as `bool` arrays, and string properties as `data_type: "string"` arrays with the `[vlen-utf8]` codec. Legacy Zarr v2 containers (with `.zgroup` / `.zattrs` files and `uint8` encoded strings) are still read transparently.
+
+## Boolean and string datasets: a hand-written bridge in the N5 layer
+
+> ⚠️ WARNING  ⚠️
+
+The GEFF specification prescribes two Zarr data types that n5-zarr does not support today:
+
+- the `missing` masks of optional properties must be **boolean** arrays   (`data_type: "bool"`);
+- string properties must be **Zarr v3 string** arrays, the `vlen-utf8`   string extension (`data_type: "string"` with the `vlen-utf8` codec).
+
+n5-zarr's `ZarrV3DataType` enum knows neither `bool` nor `string`, so such datasets are invisible to it: `getDatasetAttributes()` returns `null`, and nothing can be written through it. Since GEFF *requires* both types, this is not something geff-java can route around.
+
+The first workaround for booleans was proposed by Tobias Pietzsch: write the dataset by hand on top of the n5 `KeyValueAccess`, and on the read side let n5 see it as a plain `uint8` array by rewriting `data_type: "bool"` to `"uint8"` in the array's `zarr.json` before n5 parses it (`IoUtils.installZarrV3BoolAdapter`). Strings follow the same pattern: the writer emits the `zarr.json` and the chunk bytes itself (`ZarrV3Bridge.writeV3StringDataset`, chunk layout: a uint32 element count, then per element a uint32 byte length followed by the UTF-8 bytes, the layout the `vlen-utf8` codec prescribes), and the reader decodes the chunks by hand (`ZarrV3Bridge.loadStringProperty`).
+
+Both writers share one template, `ZarrV3Bridge.writeV3ManualDatasetZarrJson`, which writes the container metadata for a single-chunk, uncompressed, regularly chunked 1D array. This carries two limitations, documented rather than hidden: the hand-written `string` datasets use the plain `[vlen-utf8]` codec chain only, so datasets written by geff-python fail to load in geff-java with an explanatory error; and the hand-written datasets are always single-chunk and uncompressed, regardless of the chunking and compression used for the numeric properties of the same file.
+
+What geff-python actually writes for string properties: the values array is a `data_type: "string"` array whose single codec is `sharding_indexed`, with inner codecs `[vlen-utf8, zstd]`, an index encoded as `[bytes, crc32c]` at the end of the shard file, and a shard that spans the whole first dimension, so each array is a single file (`c/0`). This affects every array of the container, not just strings: ids and numeric properties are sharded too.
+
+The good news is that n5-zarr already reads most of it: sharded `uint64` ids, sharded `float64` numeric values and sharded `bool` missing masks all load correctly through n5-zarr (verified on the reference container). 
+
+The only gap is the string dataset itself, because `ZarrV3Bridge.loadStringProperty` reads chunks by hand and accepts the plain `[vlen-utf8]` chain only. Supporting the geff-python layout would mean: recognizing `sharding_indexed`, parsing the shard index at the end of the shard file, extracting the inner chunks (a shard can hold many), and applying the inner codec chain in reverse order, that is zstd-decompressing before the vlen-utf8 decode. We won't do it for now. Java-GEFF keeps writing plain `[vlen-utf8]` datasets, and reading geff-python-written strings fails with the explanatory error above.
+
+<u>This bridge is meant to be temporary</u>. It lives in `ZarrV3Bridge`, with `IoUtils` and `PropertyReader`/`PropertyWriter` routing to it, and it should be deleted as soon as n5-zarr registers the Zarr v3 `bool` and `string` data types, ideally with support for the `vlen-utf8` codec and sharded reads, at which point geff-java can go back to plain n5 calls for both. Until then, the cross-language test suite (`cross-language-tests/run_tests.py`) keeps the two workarounds honest against geff-python and zarr-python.
+
+The bridge was built by JYT, but for this he relied heavily on Claude's advices, given his limited proficiency in Zarr and N5. Use with care; review with kindness. 
 
 ## Technical Information
 
@@ -315,9 +310,9 @@ dataset.zarr/
 
 ### Contribute Code or Provide Feedback
 
-* You are welcome to submit Pull Requests to this repository. This repository runs code analyses on
-  every Pull Request using [SonarCloud](https://sonarcloud.io/dashboard?id=live-image-tracking-tools_geff-java).
+* You are welcome to submit Pull Requests to this repository.
 * Please read the [general advice](https://github.com/live-image-tracking-tools/) for contributing to Live Image Tracking Tools and its projects.
+* Developers can also chat publicly on Zulip: https://imagesc.zulipchat.com/#narrow/channel/517314-Live-Image-Tracking-Tools
 
 ### Contribute Documentation
 
@@ -325,5 +320,5 @@ dataset.zarr/
 
 ## Acknowledgements
 
-* [Geff Python implementation](https://github.com/live-image-tracking-tools/geff) - Original specification and reference implementation
+* [Geff Python implementation](https://github.com/live-image-tracking-tools/geff) - Reference implementation and specification
 * [N5-universe](https://github.com/saalfeldlab/n5) - N5/Zarr I/O libraries used by this implementation
